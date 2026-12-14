@@ -7,7 +7,7 @@ OUT="${2:-i3dgs-out}"
 IMAGE="${IMAGE:-i3dgs-cuda128}"
 [ -d "$DATA/images" ] || { echo "ERROR: $DATA/images not found (i3dgs expects images/ folder)"; exit 1; }
 if ! podman image exists "$IMAGE" || [ "${REBUILD:-0}" = "1" ] || [ Containerfile.i3dgs -nt ".i3dgs-image-built" ]; then
-  echo "Building $IMAGE (NGC base + i3dgs CUDA extensions, MAX_JOBS=4)..."
+  echo "Building $IMAGE (NGC base + i3dgs CUDA extensions, MAX_JOBS=2)..."
   podman build -t "$IMAGE" -f Containerfile.i3dgs .
   touch .i3dgs-image-built
 fi
