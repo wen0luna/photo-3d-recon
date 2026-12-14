@@ -26,17 +26,26 @@ if [ ! -d ./naas-brush/images ] || [ ! -d ./naas-brush/sparse/0 ]; then
   exit 1
 fi
 
-# Brush CLI differs between the released binary and main:
-#   release (v0.3.x): brush train <dataset> --total-steps N
-#   main:             brush train <dataset> --total-train-iters N
+# Brush CLI differs between versions:
+#   brush_app release: brush [OPTIONS] [PATH_OR_URL]   (no train subcommand)
+#   other builds:      brush train <dataset> --total-steps N / --total-train-iters N
 # Detect from --help so either version works.
-HELP="$("$BRUSH" train --help 2>&1 || true)"
+MAIN_HELP="$("$BRUSH" --help 2>&1 || true)"
+if printf '%s' "$MAIN_HELP" | grep -q 'PATH_OR_URL'; then
+  SUBCMD=()
+  HELP="$MAIN_HELP"
+else
+  SUBCMD=(train)
+  HELP="$("$BRUSH" train --help 2>&1 || true)"
+fi
 if printf '%s' "$HELP" | grep -q -- '--total-train-iters'; then
   STEPS_FLAG=--total-train-iters
 elif printf '%s' "$HELP" | grep -q -- '--total-steps'; then
   STEPS_FLAG=--total-steps
+elif printf '%s' "$HELP" | grep -q -- '--total-iters'; then
+  STEPS_FLAG=--total-iters
 else
-  echo "Could not find a total-steps flag in 'brush train --help'. Output was:"
+  echo "Could not find a total-steps flag in Brush --help. Output was:"
   printf '%s\n' "$HELP"
   exit 1
 fi
@@ -54,6 +63,6 @@ done
 
 mkdir -p outputs
 # 15 of the 25 front views were registered by COLMAP; unregistered views are ignored.
-"$BRUSH" train ./naas-brush "${ARGS[@]}"
+"$BRUSH" "${SUBCMD[@]}" ./naas-brush "${ARGS[@]}"
 
 echo "Done. PLY exports are in outputs/ (export_5000.ply, export_10000.ply, export_15000.ply)"
