@@ -7,9 +7,10 @@ cd "$(dirname "$0")"
 IMAGES="${1:?usage: ./gb200-run.sh <images-dir> [dataset-name]}"
 DATASET="${2:-wm-gb200}"
 IMAGE="${IMAGE:-photo-3d-recon-gb200}"
-if ! podman image exists "$IMAGE"; then
+if ! podman image exists "$IMAGE" || [ "${REBUILD:-0}" = "1" ] || [ Containerfile.gb200-ngc -nt ".gb200-image-built" ]; then
   echo "Building $IMAGE for arm64 (first time is long: PyTorch + HY-World + Difix3D)..."
   podman build --platform linux/arm64 -t "$IMAGE" -f Containerfile.gb200-ngc .
+  touch .gb200-image-built
 fi
 mkdir -p "$DATASET" outputs "$HOME/.cache/huggingface"
 podman run --rm -it \

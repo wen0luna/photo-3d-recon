@@ -20,7 +20,7 @@ Needs HY-World-2.0 installed (see README-worldmirror.md), CUDA 12.8,
 ~5GB weights. 8GB VRAM: keep --target-size <= 518; bf16 is on and the
 normal/gs heads are disabled to save memory (we only need poses+points).
 """
-import argparse, glob, json, os, shutil, struct, sys
+import argparse, glob, importlib.util, json, os, shutil, struct, sys
 
 IMG_EXTS = (".jpg", ".jpeg", ".png")
 
@@ -125,7 +125,10 @@ def main():
         strict_output_path=os.path.abspath(a.out),
         target_size=a.target_size,
         save_depth=False, save_normal=False, save_gs=False,
-        save_camera=True, save_points=True, save_colmap=True,
+        save_camera=True, save_points=True,
+        # pycolmap has no linux/aarch64 wheel; COLMAP sparse is optional
+        # (splatfacto/Brush use transforms.json + sparse_pc.ply).
+        save_colmap=importlib.util.find_spec("pycolmap") is not None,
         # Pruning/compression that actually applies in this pipeline:
         # point-cloud voxel merging (capped), sky+edge masks (upstream
         # defaults, stated explicitly), and dropping the lowest-confidence
