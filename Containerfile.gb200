@@ -2,7 +2,9 @@
 # Build ON the GB200 machine (arm64): podman build -t photo-3d-recon-gb200 -f Containerfile.gb200 .
 # Cross-build from x86: podman build --platform linux/arm64 -t photo-3d-recon-gb200 -f Containerfile.gb200 .
 FROM --platform=linux/arm64 docker.io/nvidia/cuda:12.8.1-devel-ubuntu24.04
-ENV DEBIAN_FRONTEND=noninteractive TORCH_CUDA_ARCH_LIST="12.0" PIP_BREAK_SYSTEM_PACKAGES=1 MAX_JOBS=8
+# GB200 is compute capability 10.0 (sm_100), NOT 12.0 (that is RTX 50-series
+# consumer Blackwell; sm_120 cubins do not run on sm_100).
+ENV DEBIAN_FRONTEND=noninteractive TORCH_CUDA_ARCH_LIST="10.0" FLASH_ATTN_CUDA_ARCHS="100" PIP_BREAK_SYSTEM_PACKAGES=1 MAX_JOBS=8
 RUN apt-get update && apt-get install -y --no-install-recommends \
     software-properties-common git ffmpeg build-essential ninja-build \
     libgl1 libglib2.0-0 libegl1 colmap \
