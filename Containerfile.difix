@@ -1,17 +1,12 @@
-# Difix3D iterative training on RTX 5050 (Blackwell, CUDA 12.8)
-FROM docker.io/nvidia/cuda:12.8.1-devel-ubuntu24.04
-ENV DEBIAN_FRONTEND=noninteractive TORCH_CUDA_ARCH_LIST="12.0" PIP_BREAK_SYSTEM_PACKAGES=1
+# Difix3D + Nerfstudio on RTX 5050, NVIDIA NGC PyTorch base (CUDA 12.8)
+FROM nvcr.io/nvidia/pytorch:25.03-py3
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 TORCH_CUDA_ARCH_LIST="12.0"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 python3-pip python3-venv git colmap ffmpeg build-essential ninja-build libgl1 libglib2.0-0 \
+    git colmap ffmpeg build-essential ninja-build libgl1 libglib2.0-0 python3-dev \
  && rm -rf /var/lib/apt/lists/*
-RUN python3 -m venv /opt/venv
-ENV PATH=/opt/venv/bin:$PATH
-RUN pip install --upgrade pip && \
-    pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-RUN pip install nerfstudio diffusers transformers accelerate huggingface_hub
-# Difix3D (NVIDIA, CVPR 2025): single-step diffusion artifact removal + progressive 3D update
+RUN PIP_CONSTRAINT= pip install nerfstudio diffusers transformers accelerate huggingface_hub
 RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && \
-    pip install -r /opt/Difix3D/requirements.txt || true
-RUN cd /opt/Difix3D/examples/nerfstudio && pip install -e . || true
+    PIP_CONSTRAINT= pip install -r /opt/Difix3D/requirements.txt || true
+RUN cd /opt/Difix3D/examples/nerfstudio && PIP_CONSTRAINT= pip install -e . || true
 WORKDIR /workspace
 CMD ["bash"]
