@@ -77,14 +77,15 @@ def convert(camera_params, image_files, target_size):
     frames = []
     for entry, img in zip(extr, image_files):
         w, h = image_size(img)
-        iw, ih = inferred_size(w, h, target_size)
         k = intr[entry["camera_id"]]
-        sx, sy = w / iw, h / ih
+        # Upstream docs: intrinsics already correspond to original image
+        # resolution; pipeline adjusts internally for resize/crop. Do NOT
+        # rescale here (that double-counts and stretches depth).
         frames.append({
             "file_path": f"images/{os.path.basename(img)}",
             "transform_matrix": opencv_c2w_to_opengl(entry["matrix"]),
-            "fl_x": k[0][0] * sx, "fl_y": k[1][1] * sy,
-            "cx": k[0][2] * sx, "cy": k[1][2] * sy,
+            "fl_x": k[0][0], "fl_y": k[1][1],
+            "cx": k[0][2], "cy": k[1][2],
             "w": w, "h": h,
         })
     first = frames[0]
@@ -96,6 +97,40 @@ def convert(camera_params, image_files, target_size):
         "w": first["w"], "h": first["h"],
         "frames": frames,
     }
+
+
+def flip_ply_yz(src, dst):
+    """Negate Y,Z of binary little-endian PLY vertices (OpenCV->OpenGL)."""
+    import struct
+    data = open(src, "rb").read()
+    end = data.index(b"end_header\n") + len(b"end_header\n")
+    header = data[:end].decode()
+    if "binary_little_endian" not in header:
+        shutil.copy(src, dst); return
+    props, count, in_vertex = [], 0, False
+    sizes = {"float":4,"float32":4,"double":8,"uchar":1,"uint8":1,"int":4,"uint":4,"short":2,"ushort":2}
+    for line in header.splitlines():
+        t = line.split()
+        if t[:2] == ["element", "vertex"]:
+            count, in_vertex = int(t[2]), True
+        elif t and t[0] == "element":
+            in_vertex = False
+        elif in_vertex and t and t[0] == "property":
+            props.append((t[1], t[2]))
+    stride = sum(sizes[t] for t, _ in props)
+    off, fmt = {}, {}
+    pos = 0
+    for t, name in props:
+        off[name] = pos; fmt[name] = "f" if sizes[t] == 4 and "float" in t else "d"
+        pos += sizes[t]
+    body = bytearray(data[end:end + count * stride])
+    for i in range(count):
+        base = i * stride
+        for axis in ("y", "z"):
+            o = base + off[axis]; f = fmt[axis]
+            v = struct.unpack_from("<" + f, body, o)[0]
+            struct.pack_into("<" + f, body, o, -v)
+    open(dst, "wb").write(data[:end] + bytes(body) + data[end + count * stride:])
 
 
 def main():
@@ -155,8 +190,12 @@ def main():
     for cand in ("points.ply", "point_cloud.ply", "gaussians.ply"):
         src = os.path.join(a.out, cand)
         if os.path.exists(src):
-            shutil.copy(src, os.path.join(a.out, "sparse_pc.ply"))
-            shutil.copy(src, os.path.join(a.out, "init.ply"))
+            # Points are in OpenCV world frame; poses were flipped to
+            # OpenGL (Y,Z negated). Flip point Y,Z too or init cloud sits
+            # mirrored vs cameras and training stretches to reconcile.
+            flip_ply_yz(src, os.path.join(a.out, "sparse_pc.ply"))
+            shutil.copy(os.path.join(a.out, "sparse_pc.ply"),
+                        os.path.join(a.out, "init.ply"))
             print("init points from", cand)
             break
     else:
