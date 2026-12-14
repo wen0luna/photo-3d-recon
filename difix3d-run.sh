@@ -36,4 +36,9 @@ CONFIG=$(find /outputs/difix3d -name "config.yml" | sort | tail -1)
 ns-export gaussian-splat --load-config "$CONFIG" --output-dir /outputs/export
 echo "Done: /outputs/export/splat.ply"
 '
-echo "Done. Model: outputs/export/splat.ply"
+# Stage 3: prune needle/floater splats from the exported model
+if [ -f outputs/export/splat.ply ]; then
+  echo "=== Stage 3: pruning needle/floater splats ==="
+  python3 prune_ply.py outputs/export/splat.ply outputs/export/splat-clean.ply     --max-ratio "${PRUNE_MAX_RATIO:-20}" --min-opacity "${PRUNE_MIN_OPACITY:-0.05}" ||     echo "Prune step failed (numpy missing? pip install numpy), keeping unpruned model."
+fi
+echo "Done. Models: outputs/export/splat.ply (raw), outputs/export/splat-clean.ply (pruned)"

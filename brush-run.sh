@@ -68,3 +68,8 @@ mkdir -p outputs
 "$BRUSH" "${SUBCMD[@]}" "$DATASET" "${ARGS[@]}"
 
 echo "Done. PLY exports are in outputs/ (export_5000.ply, export_10000.ply, export_15000.ply)"
+# Optional pruning of needle/floater splats: PRUNE=1 ./brush-run.sh [dataset]
+if [ "${PRUNE:-0}" = "1" ] && [ -f outputs/export_15000.ply ]; then
+  echo "Pruning needle/floater splats..."
+  python3 prune_ply.py outputs/export_15000.ply outputs/clean.ply     --max-ratio "${PRUNE_MAX_RATIO:-20}" --min-opacity "${PRUNE_MIN_OPACITY:-0.05}" &&     echo "Pruned model: outputs/clean.ply"
+fi
