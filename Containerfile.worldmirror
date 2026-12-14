@@ -1,0 +1,19 @@
+# WorldMirror 2.0 inference on RTX 5050 (Blackwell, CUDA 12.8, Python 3.11)
+FROM docker.io/nvidia/cuda:12.8.1-devel-ubuntu24.04
+ENV DEBIAN_FRONTEND=noninteractive TORCH_CUDA_ARCH_LIST="12.0" PIP_BREAK_SYSTEM_PACKAGES=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    software-properties-common git ffmpeg build-essential ninja-build libgl1 libglib2.0-0 libegl1 \
+ && add-apt-repository -y ppa:deadsnakes/ppa && apt-get update \
+ && apt-get install -y --no-install-recommends python3.11 python3.11-venv python3.11-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN python3.11 -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/opt/HY-World-2.0
+RUN pip install --upgrade pip && \
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+RUN git clone --depth 1 https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0
+# Upstream pins open3d==0.18.0 (no wheels for py3.11+); relax to available version.
+RUN sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt 2>/dev/null; \
+    pip install -r /opt/HY-World-2.0/requirements.txt || \
+    pip install numpy pillow opencv-python-headless open3d einops safetensors huggingface_hub transformers diffusers accelerate
+WORKDIR /workspace
+CMD ["bash"]
