@@ -47,4 +47,5 @@ exec podman run --rm -it \
   -v "$PWD/$DATASET:/data:Z" -v "$PWD/outputs:/outputs:Z" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
   -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
+  -v "$HOME/.cache/torch:/root/.cache/torch:Z" \
   "$IMAGE" ns-viewer --load-config "$CONFIG_IN_CONTAINER"

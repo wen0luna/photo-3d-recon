@@ -45,7 +45,7 @@ if ! podman image exists "$IMAGE" || [ Containerfile.difix -nt ".difix-image-bui
   podman build -t "$IMAGE" -f Containerfile.difix .
   touch .difix-image-built
 fi
-mkdir -p outputs "$HOME/.cache/torch_extensions"
+mkdir -p outputs "$HOME/.cache/torch" "$HOME/.cache/torch_extensions"
 podman run --rm -it \
   --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g -p 7007:7007 \
   -e MAX_JOBS=2 -e TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 -e PARSER="$PARSER" -e DIFIX_ITERATIVE="${DIFIX_ITERATIVE:-0}" \
@@ -55,6 +55,7 @@ podman run --rm -it \
   -v "$PWD/$DATASET:/data:Z" -v "$PWD/outputs:/outputs:Z" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
   -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
+  -v "$HOME/.cache/torch:/root/.cache/torch:Z" \
   "$IMAGE" bash -c '
 set -e
 echo "=== Stage 1: base splatfacto training ==="
