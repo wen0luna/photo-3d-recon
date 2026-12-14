@@ -43,7 +43,7 @@ mkdir -p "$HOME/.cache/torch_extensions" "$HOME/.cache/huggingface"
 exec podman run --rm -it \
   --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g \
   -p 7007:7007 \
-  -e MAX_JOBS=2 \
+  -e MAX_JOBS=2 -e TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 \
   -v "$PWD/$DATASET:/data:Z" -v "$PWD/outputs:/outputs:Z" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
   -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
