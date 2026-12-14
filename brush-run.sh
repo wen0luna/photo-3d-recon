@@ -18,11 +18,13 @@ else
   exit 1
 fi
 
-# Dataset is not in the git repo. Fail early with a clear message instead of
-# letting Brush error out on a missing path.
-if [ ! -d ./naas-brush/images ] || [ ! -d ./naas-brush/sparse/0 ]; then
-  echo "Dataset not found: expected naas-brush/images/ and naas-brush/sparse/0/ next to this script."
-  echo "Copy the naas-brush/ folder from the local run package into this folder, then re-run."
+# Dataset is not in the git repo. Usage: ./brush-run.sh [dataset-dir]
+# Accepts COLMAP layout (images/ + sparse/0/) or Nerfstudio layout
+# (images/ + transforms.json, e.g. GPS-pose datasets).
+DATASET="${1:-./naas-brush}"
+if [ ! -d "$DATASET/images" ] || { [ ! -d "$DATASET/sparse/0" ] && [ ! -f "$DATASET/transforms.json" ]; }; then
+  echo "Dataset not found: expected $DATASET/images/ plus $DATASET/sparse/0/ (COLMAP) or $DATASET/transforms.json (Nerfstudio)."
+  echo "Unzip a dataset package into this folder, then run: ./brush-run.sh <dataset-dir>"
   exit 1
 fi
 
@@ -63,6 +65,6 @@ done
 
 mkdir -p outputs
 # 15 of the 25 front views were registered by COLMAP; unregistered views are ignored.
-"$BRUSH" "${SUBCMD[@]}" ./naas-brush "${ARGS[@]}"
+"$BRUSH" "${SUBCMD[@]}" "$DATASET" "${ARGS[@]}"
 
 echo "Done. PLY exports are in outputs/ (export_5000.ply, export_10000.ply, export_15000.ply)"
