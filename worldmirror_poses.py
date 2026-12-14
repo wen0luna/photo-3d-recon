@@ -77,14 +77,15 @@ def convert(camera_params, image_files, target_size):
     frames = []
     for entry, img in zip(extr, image_files):
         w, h = image_size(img)
-        iw, ih = inferred_size(w, h, target_size)
         k = intr[entry["camera_id"]]
-        sx, sy = w / iw, h / ih
+        # Upstream docs: intrinsics already correspond to original image
+        # resolution; pipeline adjusts internally for resize/crop. Do NOT
+        # rescale here (that double-counts and stretches depth).
         frames.append({
             "file_path": f"images/{os.path.basename(img)}",
             "transform_matrix": opencv_c2w_to_opengl(entry["matrix"]),
-            "fl_x": k[0][0] * sx, "fl_y": k[1][1] * sy,
-            "cx": k[0][2] * sx, "cy": k[1][2] * sy,
+            "fl_x": k[0][0], "fl_y": k[1][1],
+            "cx": k[0][2], "cy": k[1][2],
             "w": w, "h": h,
         })
     first = frames[0]
