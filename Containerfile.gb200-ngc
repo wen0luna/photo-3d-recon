@@ -6,7 +6,7 @@ RUN python -c "import torch; print(torch.__version__, torch.cuda.get_arch_list()
     FLASH_ATTN_CUDA_ARCHS=100 MAX_JOBS=4 pip install flash-attn --no-build-isolation
 RUN git clone --depth 1 --recursive https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0 && \
     sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt && \
-    pip install -r /opt/HY-World-2.0/requirements.txt && \
+    grep -viE '^(torch|torchvision|torchaudio)([=<>!~ ]|$)' /opt/HY-World-2.0/requirements.txt > /tmp/req.txt && PIP_CONSTRAINT= pip install -r /tmp/req.txt && \
     pip install nerfstudio
 RUN cd /opt/HY-World-2.0/hyworld2/worldgen/third_party/gsplat_maskgaussian && \
     MAX_JOBS=4 pip install -e . --no-build-isolation
