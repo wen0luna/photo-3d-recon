@@ -39,7 +39,7 @@ if ! podman image exists "$IMAGE" || [ Containerfile.difix -nt ".difix-image-bui
 fi
 mkdir -p outputs "$HOME/.cache/torch_extensions"
 podman run --rm -it \
-  --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g \
+  --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g -p 7007:7007 \
   -e MAX_JOBS=2 -e PARSER="$PARSER" -e DIFIX_ITERATIVE="${DIFIX_ITERATIVE:-0}" \
   -e PRUNE_MAX_RATIO="${PRUNE_MAX_RATIO:-20}" \
   -e PRUNE_MIN_OPACITY="${PRUNE_MIN_OPACITY:-0.05}" \
