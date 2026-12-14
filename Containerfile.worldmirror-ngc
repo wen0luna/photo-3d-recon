@@ -7,7 +7,7 @@ ENV PIP_BREAK_SYSTEM_PACKAGES=1 PYTHONPATH=/opt/HY-World-2.0 TORCH_CUDA_ARCH_LIS
 RUN python -c "import torch; print(torch.__version__, torch.cuda.get_arch_list())" && \
     python -c "import flash_attn; print('flash_attn', flash_attn.__version__)" || \
     FLASH_ATTN_CUDA_ARCHS=120 MAX_JOBS=4 pip install flash-attn --no-build-isolation
-RUN git clone --depth 1 https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0 && \
+RUN git clone --depth 1 --recursive https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0 && \
     sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt && \
     pip install -r /opt/HY-World-2.0/requirements.txt
 # Custom gsplat variant still needs compiling (small, project-specific).
