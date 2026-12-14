@@ -10,16 +10,30 @@ Density knobs:
   --views     perspective views per panorama: front,left,right,back subset
   --size      perspective crop size px (768 default, 1024 sharper)
   --fov       crop field of view degrees
-Output: <out>/images/*.jpg ready for worldmirror/i3dgs, plus metadata.csv
+  --quality   sd (2048px, default) or hd (full resolution, much larger)
+Output: <out>/images/*.jpg perspective crops ready for worldmirror/i3dgs,
+<out>/images_360/*.jpg panoramas, plus metadata.csv.
+Photos from different sequences (different drives/dates) are never mixed:
+the sequence with the most photos in radius wins unless --collection is given.
 """
 import argparse, csv, json, math, os, sys, urllib.request
+from collections import Counter
 
 API = "https://api.panoramax.xyz/api/search"
+VIEW_YAW = {"front": 0, "right": 90, "back": 180, "left": -90}
 
 def fetch(lat, lon, radius):
-    url = f"{API}?bbox={lon-0.01},{lat-0.01},{lon+0.01},{lat+0.01}&limit=500"
-    with urllib.request.urlopen(url) as r:
-        return json.load(r)["features"]
+    dlat = radius / 110540
+    dlon = radius / (111320 * math.cos(math.radians(lat)))
+    url = f"{API}?bbox={lon-dlon},{lat-dlat},{lon+dlon},{lat+dlat}&limit=1000"
+    feats = []
+    while url:
+        with urllib.request.urlopen(url) as r:
+            page = json.load(r)
+        feats += page.get("features", [])
+        url = next((l["href"] for l in page.get("links", [])
+                    if l.get("rel") == "next"), None)
+    return feats
 
 def dist(a, b):
     R = 6371000
@@ -27,6 +41,25 @@ def dist(a, b):
     dp, dl = p2 - p1, math.radians(b[0] - a[0])
     h = math.sin(dp/2)**2 + math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2
     return 2 * R * math.asin(math.sqrt(h))
+
+def crop(img, yaw_deg, fov, size):
+    """Equirectangular panorama -> perspective crop, yaw relative to centre."""
+    import numpy as np
+    from PIL import Image
+    W, H = img.size
+    f = size / (2 * math.tan(math.radians(fov / 2)))
+    xs, ys = np.meshgrid(np.arange(size), np.arange(size))
+    x = (xs - size/2) / f; y = (ys - size/2) / f; z = np.ones_like(x)
+    norm = np.sqrt(x*x + y*y + z*z); x /= norm; y /= norm; z /= norm
+    yaw = math.radians(yaw_deg)
+    xr = x*math.cos(yaw) + z*math.sin(yaw)
+    zr = -x*math.sin(yaw) + z*math.cos(yaw)
+    lon = np.arctan2(xr, zr); lat = np.arcsin(np.clip(-y, -1, 1))
+    u = ((lon/(2*math.pi)) + 0.5) * W
+    v = (0.5 - lat/math.pi) * H
+    arr = np.asarray(img)
+    ui = np.clip(u.astype(int), 0, W-1); vi = np.clip(v.astype(int), 0, H-1)
+    return Image.fromarray(arr[vi, ui])
 
 def main():
     ap = argparse.ArgumentParser()
@@ -38,12 +71,26 @@ def main():
     ap.add_argument("--views", default="front,left,right")
     ap.add_argument("--size", type=int, default=768)
     ap.add_argument("--fov", type=float, default=90)
+    ap.add_argument("--quality", choices=["sd", "hd"], default="sd")
+    ap.add_argument("--collection", default=None,
+                    help="sequence id; default: largest sequence in radius")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    views = [v.strip() for v in a.views.split(",") if v.strip() in VIEW_YAW]
+    if not views:
+        sys.exit(f"--views must be a subset of {list(VIEW_YAW)}")
 
     feats = [f for f in fetch(a.lat, a.lon, a.radius)
-             if dist((a.lon, a.lat), f["geometry"]["coordinates"]) <= a.radius]
+             if f.get("geometry")
+             and dist((a.lon, a.lat), f["geometry"]["coordinates"]) <= a.radius]
+    if not feats:
+        sys.exit("no photos; widen --radius")
+    counts = Counter(f.get("collection", "?") for f in feats)
+    print("sequences in radius:", dict(counts.most_common()))
+    coll = a.collection or counts.most_common(1)[0][0]
+    feats = [f for f in feats if f.get("collection", "?") == coll]
     feats.sort(key=lambda f: f["properties"].get("datetime", ""))
+
     kept, last = [], None
     for f in feats:
         c = f["geometry"]["coordinates"]
@@ -51,23 +98,39 @@ def main():
             kept.append(f); last = c
         if len(kept) >= a.max:
             break
-    print(f"found {len(feats)} within {a.radius}m, kept {len(kept)} at >={a.spacing}m spacing")
+    print(f"sequence {coll}: {len(feats)} within {a.radius}m, "
+          f"kept {len(kept)} at >={a.spacing}m spacing")
     if not kept:
-        sys.exit("no photos; widen --radius")
+        sys.exit("no photos kept; widen --radius")
 
     os.makedirs(f"{a.out}/images_360", exist_ok=True)
+    os.makedirs(f"{a.out}/images", exist_ok=True)
+    from PIL import Image
     rows = []
     for i, f in enumerate(kept):
         p = f["properties"]
-        url = p["assets"]["sd"]["href"] if "sd" in p.get("assets", {}) else p["assets"]["hd"]["href"]
+        assets = f.get("assets", {})  # STAC: assets live on the feature
+        asset = assets.get(a.quality) or assets.get("sd") or assets.get("hd")
+        if not asset:
+            print(f"skip {f.get('id')}: no sd/hd asset"); continue
+        url = asset["href"]
         dst = f"{a.out}/images_360/{i:04d}.jpg"
         if not os.path.exists(dst):
             urllib.request.urlretrieve(url, dst)
-        rows.append([i, f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0],
-                     p.get("view:azimuth", ""), p.get("datetime", ""), url])
+        img = Image.open(dst).convert("RGB")
+        for v in views:
+            crop(img, VIEW_YAW[v], a.fov, a.size).save(
+                f"{a.out}/images/{i:04d}_{v}.jpg", quality=90)
+        rows.append([i, f["geometry"]["coordinates"][1],
+                     f["geometry"]["coordinates"][0],
+                     p.get("view:azimuth", ""), p.get("datetime", ""),
+                     f.get("id", ""), coll, url])
     with open(f"{a.out}/metadata.csv", "w", newline="") as fh:
-        csv.writer(fh).writerows([["idx","lat","lon","azimuth","datetime","url"]] + rows)
-    print(f"downloaded to {a.out}/images_360; crop with crop_persp.py --views {a.views} --size {a.size}")
+        csv.writer(fh).writerows(
+            [["idx", "lat", "lon", "azimuth", "datetime", "id",
+              "collection", "url"]] + rows)
+    print(f"done: {len(rows)} panoramas, {len(rows)*len(views)} crops "
+          f"in {a.out}/images ({a.size}px, views {','.join(views)})")
 
 if __name__ == "__main__":
     main()
