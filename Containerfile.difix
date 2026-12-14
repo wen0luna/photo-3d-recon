@@ -4,7 +4,7 @@ ENV PIP_BREAK_SYSTEM_PACKAGES=1 TORCH_CUDA_ARCH_LIST="12.0"
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git colmap ffmpeg build-essential ninja-build libgl1 libglib2.0-0 python3-dev \
  && rm -rf /var/lib/apt/lists/*
-RUN PIP_CONSTRAINT= pip install -U "pybind11>=2.13" && PIP_CONSTRAINT= pip install nerfstudio diffusers transformers accelerate huggingface_hub
+RUN PIP_CONSTRAINT= pip install -U "pybind11>=3.0" && PIP_CONSTRAINT= pip install nerfstudio diffusers transformers accelerate huggingface_hub
 RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && \
     PIP_CONSTRAINT= pip install -r /opt/Difix3D/requirements.txt || true
 RUN cd /opt/Difix3D/examples/nerfstudio && PIP_CONSTRAINT= pip install -e . || true
