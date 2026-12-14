@@ -22,6 +22,6 @@ RUN sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt &
 # present during the image build.
 RUN cd /opt/HY-World-2.0/hyworld2/worldgen/third_party/gsplat_maskgaussian && \
     MAX_JOBS=4 pip install -e . --no-build-isolation
-RUN MAX_JOBS=4 pip install flash-attn --no-build-isolation
+RUN FLASH_ATTN_CUDA_ARCHS=120 MAX_JOBS=4 pip install flash-attn --no-build-isolation
 WORKDIR /workspace
 CMD ["bash"]
