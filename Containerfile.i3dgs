@@ -17,13 +17,13 @@ WORKDIR /opt/i3dgs
 # chain does not need xformers (try/except, SDPA fallback) or open3d
 # (bench only), so install DA3 with --no-deps and add only the runtime
 # packages its api/export chain actually imports.
-RUN PIP_CONSTRAINT= pip install hatchling cupy-cuda12x && \
+RUN PIP_CONSTRAINT= pip install hatchling cupy-cuda12x "numpy<2" && \
     grep -v '^depth-anything-3' requirements.txt > /tmp/i3dgs-req.txt && \
     PIP_CONSTRAINT= pip install -r /tmp/i3dgs-req.txt --no-build-isolation && \
     PIP_CONSTRAINT= pip install --no-deps --no-build-isolation \
       "depth-anything-3 @ git+https://github.com/ByteDance-Seed/Depth-Anything-3.git@40674546e40144452ec93035ac77d762f4b5d16f" && \
     PIP_CONSTRAINT= pip install \
       einops huggingface_hub safetensors omegaconf addict trimesh imageio \
-      "moviepy==1.0.3" pycolmap pillow_heif plyfile
+      "moviepy==1.0.3" pycolmap pillow_heif plyfile "numpy<2"
 WORKDIR /workspace
 CMD ["bash"]
