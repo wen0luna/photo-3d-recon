@@ -1,0 +1,14 @@
+# GB200 (arm64, sm_100) on NVIDIA official PyTorch container (NGC multi-arch).
+FROM --platform=linux/arm64 nvcr.io/nvidia/pytorch:25.03-py3
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 PYTHONPATH=/opt/HY-World-2.0 TORCH_CUDA_ARCH_LIST="10.0"
+RUN python -c "import torch; print(torch.__version__, torch.cuda.get_arch_list())" && \
+    python -c "import flash_attn; print('flash_attn', flash_attn.__version__)" || \
+    FLASH_ATTN_CUDA_ARCHS=100 MAX_JOBS=4 pip install flash-attn --no-build-isolation
+RUN git clone --depth 1 https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0 && \
+    sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt && \
+    pip install -r /opt/HY-World-2.0/requirements.txt && \
+    pip install nerfstudio
+RUN cd /opt/HY-World-2.0/hyworld2/worldgen/third_party/gsplat_maskgaussian && \
+    MAX_JOBS=4 pip install -e . --no-build-isolation
+WORKDIR /workspace
+CMD ["bash"]

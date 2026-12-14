@@ -9,9 +9,9 @@ IMAGE="${IMAGE:-worldmirror-cuda128}"
 # Rebuild when image missing, Containerfile changed, or REBUILD=1.
 # (podman layer cache makes rebuilds after a Containerfile fix fast for
 # unchanged steps; without this, a stale image missing flash-attn is reused.)
-if ! podman image exists "$IMAGE" || [ "${REBUILD:-0}" = "1" ] || [ Containerfile.worldmirror -nt ".worldmirror-image-built" ]; then
+if ! podman image exists "$IMAGE" || [ "${REBUILD:-0}" = "1" ] || [ Containerfile.worldmirror-ngc -nt ".worldmirror-image-built" ]; then
   echo "Building $IMAGE (PyTorch cu128 + HY-World deps + flash-attn)..."
-  podman build -t "$IMAGE" -f Containerfile.worldmirror .
+  podman build -t "$IMAGE" -f Containerfile.worldmirror-ngc .
   touch .worldmirror-image-built
 fi
 mkdir -p "$DATASET" "$HOME/.cache/huggingface"
