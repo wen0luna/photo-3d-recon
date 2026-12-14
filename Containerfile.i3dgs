@@ -32,8 +32,8 @@ RUN printf 'numpy<2\ncupy-cuda12x<14\nopencv-python<4.12\n' > /tmp/i3dgs-constra
       "depth-anything-3 @ git+https://github.com/ByteDance-Seed/Depth-Anything-3.git@40674546e40144452ec93035ac77d762f4b5d16f" && \
     PIP_CONSTRAINT=/tmp/i3dgs-constraints.txt pip install \
       einops huggingface_hub safetensors omegaconf addict trimesh imageio \
-      "moviepy==1.0.3" pycolmap pillow_heif plyfile evo "numpy<2" && \
-    python3 -c "import numpy, cv2, torch, pycolmap; assert numpy.__version__.startswith('1.'), numpy.__version__; print('smoke ok: numpy', numpy.__version__, 'cv2', cv2.__version__, 'torch', torch.__version__)"
+      "moviepy==1.0.3" pycolmap pillow_heif plyfile evo e3nn "numpy<2" && \
+    python3 -c "import numpy, cv2, torch, pycolmap, e3nn; from depth_anything_3.api import DepthAnything3; assert numpy.__version__.startswith('1.'), numpy.__version__; print('smoke ok: numpy', numpy.__version__, 'cv2', cv2.__version__, 'torch', torch.__version__, 'da3 api import ok')"
 # VPR half/float mismatch on NGC torch: run MegaLoc in float32
 RUN sed -i 's/img.half()/img.float()/; s/model.half().eval()/model.float().eval()/' scene/vpr_model.py
 WORKDIR /workspace
