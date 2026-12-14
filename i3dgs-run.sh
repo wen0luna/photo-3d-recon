@@ -16,5 +16,5 @@ podman run --rm -it \
   --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g \
   -v "$PWD:/workspace:Z" -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
   -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
-  "$IMAGE" python3 /opt/i3dgs/train.py -s "/workspace/$DATA" -m "/workspace/$OUT"
+  "$IMAGE" bash -c "cd /opt/i3dgs && python3 train.py -s /workspace/$DATA -m /workspace/$OUT"
 echo "Done: $OUT"
