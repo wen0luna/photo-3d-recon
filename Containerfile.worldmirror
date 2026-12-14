@@ -11,9 +11,17 @@ ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/opt/HY-World-2.0
 RUN pip install --upgrade pip && \
     pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 RUN git clone --depth 1 https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0
-# Upstream pins open3d==0.18.0 (no wheels for py3.11+); relax to available version.
-RUN sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt 2>/dev/null; \
-    pip install -r /opt/HY-World-2.0/requirements.txt || \
-    pip install numpy pillow opencv-python-headless open3d einops safetensors huggingface_hub transformers diffusers accelerate
+# Upstream pins open3d==0.18.0 (no wheels for newer Python); relax it.
+# No fallback install here: if requirements fail, the build must fail loudly
+# instead of producing an image that only breaks at run time.
+RUN sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt && \
+    pip install -r /opt/HY-World-2.0/requirements.txt
+# Official worldrecon install also needs the custom gsplat variant and one
+# FlashAttention backend (FA2 here; FA3 is Hopper-only, RTX 5050 is Blackwell).
+# TORCH_CUDA_ARCH_LIST=12.0 above makes both compile for sm_120 without a GPU
+# present during the image build.
+RUN cd /opt/HY-World-2.0/hyworld2/worldgen/third_party/gsplat_maskgaussian && \
+    MAX_JOBS=4 pip install -e . --no-build-isolation
+RUN MAX_JOBS=4 pip install flash-attn --no-build-isolation
 WORKDIR /workspace
 CMD ["bash"]

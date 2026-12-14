@@ -6,9 +6,13 @@ cd "$(dirname "$0")"
 IMAGES="${1:?usage: ./worldmirror-container.sh <images-dir> [dataset-name]}"
 DATASET="${2:-wm-dataset}"
 IMAGE="${IMAGE:-worldmirror-cuda128}"
-if ! podman image exists "$IMAGE"; then
-  echo "Building $IMAGE (first time: PyTorch cu128 + HY-World deps, 15-30 min)..."
+# Rebuild when image missing, Containerfile changed, or REBUILD=1.
+# (podman layer cache makes rebuilds after a Containerfile fix fast for
+# unchanged steps; without this, a stale image missing flash-attn is reused.)
+if ! podman image exists "$IMAGE" || [ "${REBUILD:-0}" = "1" ] || [ Containerfile.worldmirror -nt ".worldmirror-image-built" ]; then
+  echo "Building $IMAGE (PyTorch cu128 + HY-World deps + flash-attn)..."
   podman build -t "$IMAGE" -f Containerfile.worldmirror .
+  touch .worldmirror-image-built
 fi
 mkdir -p "$DATASET" "$HOME/.cache/huggingface"
 podman run --rm -it \

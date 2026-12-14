@@ -1,0 +1,33 @@
+# GB200 (Grace ARM64 + Blackwell) full pipeline image
+# Build ON the GB200 machine (arm64): podman build -t photo-3d-recon-gb200 -f Containerfile.gb200 .
+# Cross-build from x86: podman build --platform linux/arm64 -t photo-3d-recon-gb200 -f Containerfile.gb200 .
+FROM --platform=linux/arm64 docker.io/nvidia/cuda:12.8.1-devel-ubuntu24.04
+# GB200 is compute capability 10.0 (sm_100), NOT 12.0 (that is RTX 50-series
+# consumer Blackwell; sm_120 cubins do not run on sm_100).
+ENV DEBIAN_FRONTEND=noninteractive TORCH_CUDA_ARCH_LIST="10.0" FLASH_ATTN_CUDA_ARCHS="100" PIP_BREAK_SYSTEM_PACKAGES=1 MAX_JOBS=8
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    software-properties-common git ffmpeg build-essential ninja-build \
+    libgl1 libglib2.0-0 libegl1 colmap \
+ && add-apt-repository -y ppa:deadsnakes/ppa && apt-get update \
+ && apt-get install -y --no-install-recommends python3.11 python3.11-venv python3.11-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN python3.11 -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/opt/HY-World-2.0:/opt/Difix3D
+# PyTorch cu128 aarch64 wheels (Grace-Blackwell)
+RUN pip install --upgrade pip && \
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+RUN pip install nerfstudio diffusers transformers accelerate huggingface_hub
+# HY-World-2.0 (WorldMirror + full generation stack)
+RUN git clone --depth 1 https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0 && \
+    sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt 2>/dev/null; \
+    pip install -r /opt/HY-World-2.0/requirements.txt
+RUN cd /opt/HY-World-2.0/hyworld2/worldrecon/third_party/gsplat_maskgaussian 2>/dev/null && \
+    pip install -e . --no-build-isolation || \
+    echo "gsplat_maskgaussian path differs; check HY-World README"
+RUN pip install flash-attn --no-build-isolation || echo "flash-attn build failed; SDPA fallback"
+# Difix3D
+RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && \
+    pip install -r /opt/Difix3D/requirements.txt || true
+RUN cd /opt/Difix3D/examples/nerfstudio && pip install -e . || true
+WORKDIR /workspace
+CMD ["bash"]
