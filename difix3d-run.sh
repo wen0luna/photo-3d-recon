@@ -55,8 +55,6 @@ ns-train splatfacto --data /data --output-dir /outputs/base \
   --max-num-iterations 15000 \
   --pipeline.model.use-scale-regularization True \
   --pipeline.model.camera-optimizer.mode SO3xR3 \
-  --pipeline.model.camera-optimizer.trans-lr 0.0001 \
-  --pipeline.model.camera-optimizer.rot-lr 0.0001 \
   $PARSER
 CKPT=$(find /outputs/base -name "*.ckpt" | sort | tail -1)
 echo "Base checkpoint: $CKPT"
