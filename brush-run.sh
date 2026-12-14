@@ -7,6 +7,8 @@ cd "$(dirname "$0")"
 
 if [ -x ./brush ]; then
   BRUSH=./brush
+elif [ -x ./brush_app ]; then
+  BRUSH=./brush_app
 elif command -v brush >/dev/null 2>&1; then
   BRUSH=brush
 else
