@@ -25,3 +25,9 @@ License: Tencent HY-WORLD 2.0 Community License (not standard OSS).
 - Feedforward poses beat COLMAP fragments / GPS on sparse street-view,
   but dynamic vehicles and sky still hurt; facade-cropped images help.
 - Difix hallucinates plausible detail, not true geometry.
+- Pruning layers: WorldMirror point-cloud voxel merging capped at
+  `WM_MAX_INIT_POINTS` (default 300k, upstream default 2M), sky/edge
+  masks, lowest-confidence 10% dropped; then splatfacto scale
+  regularization; then `prune_ply.py` inside the container
+  (`PRUNE_MAX_RATIO`/`PRUNE_MIN_OPACITY`). Gaussian voxel pruning does
+  not apply here: the gs head is disabled to save VRAM.

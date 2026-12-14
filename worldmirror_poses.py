@@ -103,6 +103,9 @@ def main():
     ap.add_argument("images")
     ap.add_argument("out")
     ap.add_argument("--target-size", type=int, default=518)
+    # Cap init points for splatfacto on 8GB: upstream default is 2,000,000,
+    # far more than a 25-view facade needs and heavy to initialise from.
+    ap.add_argument("--max-init-points", type=int, default=300_000)
     a = ap.parse_args()
 
     image_files = list_images(a.images)
@@ -123,6 +126,15 @@ def main():
         target_size=a.target_size,
         save_depth=False, save_normal=False, save_gs=False,
         save_camera=True, save_points=True, save_colmap=True,
+        # Pruning/compression that actually applies in this pipeline:
+        # point-cloud voxel merging (capped), sky+edge masks (upstream
+        # defaults, stated explicitly), and dropping the lowest-confidence
+        # 10% of points. Gaussian voxel pruning (compress_gs_max_points)
+        # does NOT apply: the gs head is disabled above to save VRAM.
+        compress_pts=True,
+        compress_pts_max_points=a.max_init_points,
+        apply_sky_mask=True, apply_edge_mask=True,
+        apply_confidence_mask=True, confidence_percentile=10.0,
     )
     print("WorldMirror done:", result)
 
