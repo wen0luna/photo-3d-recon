@@ -16,13 +16,42 @@ else
   exit 1
 fi
 
+# Dataset is not in the git repo. Fail early with a clear message instead of
+# letting Brush error out on a missing path.
+if [ ! -d ./naas-brush/images ] || [ ! -d ./naas-brush/sparse/0 ]; then
+  echo "Dataset not found: expected naas-brush/images/ and naas-brush/sparse/0/ next to this script."
+  echo "Copy the naas-brush/ folder from the local run package into this folder, then re-run."
+  exit 1
+fi
+
+# Brush CLI differs between the released binary and main:
+#   release (v0.3.x): brush train <dataset> --total-steps N
+#   main:             brush train <dataset> --total-train-iters N
+# Detect from --help so either version works.
+HELP="$("$BRUSH" train --help 2>&1 || true)"
+if printf '%s' "$HELP" | grep -q -- '--total-train-iters'; then
+  STEPS_FLAG=--total-train-iters
+elif printf '%s' "$HELP" | grep -q -- '--total-steps'; then
+  STEPS_FLAG=--total-steps
+else
+  echo "Could not find a total-steps flag in 'brush train --help'. Output was:"
+  printf '%s\n' "$HELP"
+  exit 1
+fi
+
+ARGS=("$STEPS_FLAG" 15000)
+for flag in "--export-every 5000" "--export-path ./outputs/" "--max-resolution 768"; do
+  name="${flag%% *}"
+  if printf '%s' "$HELP" | grep -q -- "$name"; then
+    # shellcheck disable=SC2206
+    ARGS+=($flag)
+  else
+    echo "Note: this Brush version has no $name flag, skipping it."
+  fi
+done
+
 mkdir -p outputs
-# Dataset layout Brush expects for COLMAP: naas-brush/images + naas-brush/sparse/0
 # 15 of the 25 front views were registered by COLMAP; unregistered views are ignored.
-"$BRUSH" ./naas-brush \
-  --total-train-iters 15000 \
-  --export-every 5000 \
-  --export-path ./outputs/ \
-  --max-resolution 768
+"$BRUSH" train ./naas-brush "${ARGS[@]}"
 
 echo "Done. PLY exports are in outputs/ (export_5000.ply, export_10000.ply, export_15000.ply)"

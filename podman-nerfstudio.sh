@@ -2,6 +2,17 @@
 set -e
 # Build once: podman build -t nerfstudio-cuda128 -f Containerfile.cuda128 .
 # Then run Naas example on RTX 5050:
+cd "$(dirname "$0")"
+if [ ! -d ./naas-example/images_front ] || [ ! -d ./naas-example/colmap/sparse/0 ]; then
+  echo "Dataset not found: expected naas-example/images_front/ and naas-example/colmap/sparse/0/ next to this script."
+  echo "Copy the naas-example/ folder from the local run package into this folder, then re-run."
+  exit 1
+fi
+if ! podman image exists localhost/nerfstudio-cuda128:latest; then
+  echo "Image localhost/nerfstudio-cuda128:latest not built yet. Build it first:"
+  echo "  podman build -t nerfstudio-cuda128 -f Containerfile.cuda128 ."
+  exit 1
+fi
 mkdir -p outputs
 podman run --rm -it \
   --device nvidia.com/gpu=all \

@@ -1,5 +1,14 @@
 #!/bin/bash
 set -e
+# WARNING: this uses the official Nerfstudio image (CUDA 11.8 / PyTorch 2.1.2),
+# which does NOT support the RTX 5050 (Blackwell sm_120). On the 5050 use
+# ./brush-run.sh or ./podman-nerfstudio.sh (CUDA 12.8) instead.
+# This script is kept for older GPUs (e.g. Azure T4). Override with FORCE_OLD_IMAGE=1.
+if [ "${FORCE_OLD_IMAGE:-0}" != "1" ]; then
+  echo "Refusing to run: official Nerfstudio image is incompatible with RTX 5050."
+  echo "Use ./brush-run.sh or ./podman-nerfstudio.sh, or re-run with FORCE_OLD_IMAGE=1 on an older GPU."
+  exit 1
+fi
 # Ubuntu 26.04 + Podman + NVIDIA RTX 5050
 # One-time host setup (if not done):
 #   sudo apt install -y podman nvidia-container-toolkit
