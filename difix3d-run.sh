@@ -19,10 +19,18 @@ DATASET="${1:-naas-brush}"
 DATASET="${DATASET#./}"
 IMAGE="${IMAGE:-difix3d-cuda128}"
 
-if [ -f "$DATASET/transforms.json" ]; then
+# Refined COLMAP poses (refine_poses.py) win over transforms.json: the
+# dataset keeps both, and checking transforms.json first would silently
+# train on the unrefined WorldMirror poses. USE_TRANSFORMS=1 forces the
+# unrefined route for comparison. sparse/0 (e.g. WorldMirror's own COLMAP
+# dump) is only used when there is no transforms.json, since its
+# intrinsics may be at inference resolution.
+if [ -d "$DATASET/sparse_refined/0" ] && [ "${USE_TRANSFORMS:-0}" != "1" ]; then
+  PARSER="colmap --colmap-path sparse_refined/0 --images-path images --orientation-method up --center-method poses --auto-scale-poses False"
+elif [ -f "$DATASET/transforms.json" ]; then
   PARSER="nerfstudio-data --orientation-method up --center-method poses --auto-scale-poses False"
 elif [ -d "$DATASET/sparse/0" ]; then
-  PARSER="colmap --colmap-path sparse/0 --images-path images"
+  PARSER="colmap --colmap-path sparse/0 --images-path images --orientation-method up --center-method poses --auto-scale-poses False"
 else
   echo "Dataset layout not recognised: $DATASET" >&2
   echo "Expected $DATASET/transforms.json (WorldMirror/Nerfstudio) or" >&2
