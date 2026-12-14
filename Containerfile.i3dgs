@@ -17,13 +17,24 @@ WORKDIR /opt/i3dgs
 # chain does not need xformers (try/except, SDPA fallback) or open3d
 # (bench only), so install DA3 with --no-deps and add only the runtime
 # packages its api/export chain actually imports.
-RUN PIP_CONSTRAINT= pip install hatchling cupy-cuda12x "numpy<2" && \
+# numpy must stay <2 for every install step, not just the first/last:
+# NGC's torch/opencv are built against numpy 1.x, while cupy-cuda12x>=14
+# and opencv-python>=4.12 both require numpy>=2 and would silently upgrade
+# it mid-build (that was the 2026-12-14 cv2 import crash). A constraint
+# file applied to all steps makes pip backtrack to cupy 13.x / opencv 4.11
+# instead. PIP_CONSTRAINT is pointed at our file to bypass NGC's own
+# constraint file, which pins torch against these installs.
+RUN printf 'numpy<2\ncupy-cuda12x<14\nopencv-python<4.12\n' > /tmp/i3dgs-constraints.txt && \
+    PIP_CONSTRAINT=/tmp/i3dgs-constraints.txt pip install hatchling cupy-cuda12x "numpy<2" && \
     grep -v '^depth-anything-3' requirements.txt > /tmp/i3dgs-req.txt && \
-    PIP_CONSTRAINT= pip install -r /tmp/i3dgs-req.txt --no-build-isolation && \
-    PIP_CONSTRAINT= pip install --no-deps --no-build-isolation \
+    PIP_CONSTRAINT=/tmp/i3dgs-constraints.txt pip install -r /tmp/i3dgs-req.txt --no-build-isolation && \
+    PIP_CONSTRAINT=/tmp/i3dgs-constraints.txt pip install --no-deps --no-build-isolation \
       "depth-anything-3 @ git+https://github.com/ByteDance-Seed/Depth-Anything-3.git@40674546e40144452ec93035ac77d762f4b5d16f" && \
-    PIP_CONSTRAINT= pip install \
+    PIP_CONSTRAINT=/tmp/i3dgs-constraints.txt pip install \
       einops huggingface_hub safetensors omegaconf addict trimesh imageio \
-      "moviepy==1.0.3" pycolmap pillow_heif plyfile "numpy<2"
+      "moviepy==1.0.3" pycolmap pillow_heif plyfile "numpy<2" && \
+    python3 -c "import numpy, cv2, torch, pycolmap; assert numpy.__version__.startswith('1.'), numpy.__version__; print('smoke ok: numpy', numpy.__version__, 'cv2', cv2.__version__, 'torch', torch.__version__)"
+# VPR half/float mismatch on NGC torch: run MegaLoc in float32
+RUN sed -i 's/img.half()/img.float()/; s/model.half().eval()/model.float().eval()/' scene/vpr_model.py
 WORKDIR /workspace
 CMD ["bash"]
