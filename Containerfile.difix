@@ -8,6 +8,7 @@ RUN PIP_CONSTRAINT= pip install -U "pybind11>=3.0" && PIP_CONSTRAINT= pip instal
 RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && \
     grep -viE '^xformers' /opt/Difix3D/requirements.txt > /tmp/difix-req.txt && PIP_CONSTRAINT= pip install -r /tmp/difix-req.txt || true
 RUN cd /opt/Difix3D/examples/nerfstudio && PIP_CONSTRAINT= pip install -e . || true
+RUN python3 -c 'from pathlib import Path; p = Path("/opt/Difix3D/examples/nerfstudio/difix3d/difix3d_pipeline.py"); s = p.read_text(); old = "datamanager: Difix3DDataManagerConfig = Difix3DDataManagerConfig()"; new = "datamanager: Difix3DDataManagerConfig = field(default_factory=Difix3DDataManagerConfig)"; assert s.count(old) == 1, "Expected Difix3D datamanager default not found exactly once"; p.write_text(s.replace(old, new))'
 ENV PYTHONPATH=/opt/Difix3D
 WORKDIR /workspace
 CMD ["bash"]
