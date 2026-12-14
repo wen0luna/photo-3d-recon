@@ -1,0 +1,29 @@
+# i3dgs (graphdeco-inria) on RTX 5050, NVIDIA NGC PyTorch base
+# Target: Ubuntu, x86_64, RTX 5050 sm_120, CUDA 12.8, Python 3.12 (NGC)
+FROM nvcr.io/nvidia/pytorch:25.03-py3
+# CUDA_ARCHITECTURES=120: fused-ssim's setup.py ignores TORCH_CUDA_ARCH_LIST
+# and, with no GPU visible during podman build, falls back to sm_75/80/89
+# only -- that SASS would not load on the 5050 (sm_120) at runtime.
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 TORCH_CUDA_ARCH_LIST="12.0" CUDA_ARCHITECTURES=120 MAX_JOBS=2
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ffmpeg build-essential ninja-build libgl1 libglib2.0-0 python3-dev libglm-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 --recursive https://github.com/graphdeco-inria/i3dgs /opt/i3dgs
+WORKDIR /opt/i3dgs
+# Depth-Anything-3 (pinned in i3dgs requirements.txt) declares xformers,
+# open3d, pre-commit, fastapi etc. as hard dependencies. xformers has no
+# wheel matching the NGC torch build, so pip compiles it from source and
+# exhausts system RAM (same freeze as the Difix build). DA3's api import
+# chain does not need xformers (try/except, SDPA fallback) or open3d
+# (bench only), so install DA3 with --no-deps and add only the runtime
+# packages its api/export chain actually imports.
+RUN PIP_CONSTRAINT= pip install hatchling cupy-cuda12x && \
+    grep -v '^depth-anything-3' requirements.txt > /tmp/i3dgs-req.txt && \
+    PIP_CONSTRAINT= pip install -r /tmp/i3dgs-req.txt --no-build-isolation && \
+    PIP_CONSTRAINT= pip install --no-deps --no-build-isolation \
+      "depth-anything-3 @ git+https://github.com/ByteDance-Seed/Depth-Anything-3.git@40674546e40144452ec93035ac77d762f4b5d16f" && \
+    PIP_CONSTRAINT= pip install \
+      einops huggingface_hub safetensors omegaconf addict trimesh imageio \
+      "moviepy==1.0.3" pycolmap pillow_heif plyfile
+WORKDIR /workspace
+CMD ["bash"]

@@ -32,19 +32,21 @@ else
 fi
 echo "Dataset: $DATASET  parser: $PARSER"
 
-if ! podman image exists "$IMAGE"; then
+if ! podman image exists "$IMAGE" || [ Containerfile.difix -nt ".difix-image-built" ]; then
   echo "Building $IMAGE (first time downloads PyTorch + Difix3D, 20-40 min)..."
   podman build -t "$IMAGE" -f Containerfile.difix .
+  touch .difix-image-built
 fi
-mkdir -p outputs
+mkdir -p outputs "$HOME/.cache/torch_extensions"
 podman run --rm -it \
   --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g \
-  -e PARSER="$PARSER" -e DIFIX_ITERATIVE="${DIFIX_ITERATIVE:-0}" \
+  -e MAX_JOBS=2 -e PARSER="$PARSER" -e DIFIX_ITERATIVE="${DIFIX_ITERATIVE:-0}" \
   -e PRUNE_MAX_RATIO="${PRUNE_MAX_RATIO:-20}" \
   -e PRUNE_MIN_OPACITY="${PRUNE_MIN_OPACITY:-0.05}" \
   -v "$PWD/prune_ply.py:/prune_ply.py:ro,Z" \
   -v "$PWD/$DATASET:/data:Z" -v "$PWD/outputs:/outputs:Z" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
+  -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
   "$IMAGE" bash -c '
 set -e
 echo "=== Stage 1: base splatfacto training ==="
