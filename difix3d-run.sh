@@ -20,7 +20,7 @@ DATASET="${DATASET#./}"
 IMAGE="${IMAGE:-difix3d-cuda128}"
 
 if [ -f "$DATASET/transforms.json" ]; then
-  PARSER="nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False"
+  PARSER="nerfstudio-data --orientation-method up --center-method poses --auto-scale-poses False"
 elif [ -d "$DATASET/sparse/0" ]; then
   PARSER="colmap --colmap-path sparse/0 --images-path images"
 else
@@ -54,6 +54,9 @@ echo "=== Stage 1: base splatfacto training ==="
 ns-train splatfacto --data /data --output-dir /outputs/base \
   --max-num-iterations 15000 \
   --pipeline.model.use-scale-regularization True \
+  --pipeline.model.camera-optimizer.mode SO3xR3 \
+  --pipeline.model.camera-optimizer.trans-lr 0.0001 \
+  --pipeline.model.camera-optimizer.rot-lr 0.0001 \
   $PARSER
 CKPT=$(find /outputs/base -name "*.ckpt" | sort | tail -1)
 echo "Base checkpoint: $CKPT"
