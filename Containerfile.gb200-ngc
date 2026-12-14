@@ -6,7 +6,11 @@ RUN python -c "import torch; print(torch.__version__, torch.cuda.get_arch_list()
     FLASH_ATTN_CUDA_ARCHS=100 MAX_JOBS=4 pip install flash-attn --no-build-isolation
 RUN git clone --depth 1 --recursive https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0 && \
     sed -i 's/open3d==0.18.0/open3d>=0.19/' /opt/HY-World-2.0/requirements.txt && \
-    grep -viE '^(torch|torchvision|torchaudio|cupy)([=<>!~ ]|$)' /opt/HY-World-2.0/requirements.txt > /tmp/req.txt && PIP_CONSTRAINT= pip install -r /tmp/req.txt cupy-cuda12x && \
+# decord/open3d/pycolmap/pymeshlab have no linux/aarch64 wheels (x86_64 only);
+# WorldMirror image path does not import them (pycolmap only for optional
+# save_colmap, disabled in worldmirror_poses.py when absent). cupy pinned to
+# upstream's 13.6.0: >=14 requires numpy>=2, conflicting with numpy==1.26.4.
+    grep -viE '^(torch|torchvision|torchaudio|cupy|decord|open3d|pycolmap|pymeshlab)([=<>!~ ]|$)' /opt/HY-World-2.0/requirements.txt > /tmp/req.txt && PIP_CONSTRAINT= pip install -r /tmp/req.txt cupy-cuda12x==13.6.0 && \
     pip install nerfstudio
 RUN apt-get update && apt-get install -y --no-install-recommends libglm-dev && rm -rf /var/lib/apt/lists/* && \
     mkdir -p /opt/HY-World-2.0/hyworld2/worldgen/third_party/gsplat_maskgaussian/gsplat/cuda/csrc/third_party/glm && \
