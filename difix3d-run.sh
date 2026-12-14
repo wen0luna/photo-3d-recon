@@ -40,6 +40,9 @@ mkdir -p outputs
 podman run --rm -it \
   --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g \
   -e PARSER="$PARSER" -e DIFIX_ITERATIVE="${DIFIX_ITERATIVE:-0}" \
+  -e PRUNE_MAX_RATIO="${PRUNE_MAX_RATIO:-20}" \
+  -e PRUNE_MIN_OPACITY="${PRUNE_MIN_OPACITY:-0.05}" \
+  -v "$PWD/prune_ply.py:/prune_ply.py:ro,Z" \
   -v "$PWD/$DATASET:/data:Z" -v "$PWD/outputs:/outputs:Z" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
   "$IMAGE" bash -c '
@@ -69,13 +72,16 @@ fi
 echo "=== Export ==="
 ns-export gaussian-splat --load-config "$CONFIG" --output-dir /outputs/export
 echo "Done: /outputs/export/splat.ply"
+# Stage 3: prune inside the container, where numpy is guaranteed by
+# nerfstudio. On the host this used to fail silently (no numpy) while
+# the script still reported a pruned model.
+echo "=== Stage 3: pruning needle/floater splats ==="
+python3 /prune_ply.py /outputs/export/splat.ply /outputs/export/splat-clean.ply \
+  --max-ratio "$PRUNE_MAX_RATIO" --min-opacity "$PRUNE_MIN_OPACITY"
 '
-# Stage 3: prune needle/floater splats from the exported model
-if [ -f outputs/export/splat.ply ]; then
-  echo "=== Stage 3: pruning needle/floater splats ==="
-  python3 prune_ply.py outputs/export/splat.ply outputs/export/splat-clean.ply \
-    --max-ratio "${PRUNE_MAX_RATIO:-20}" \
-    --min-opacity "${PRUNE_MIN_OPACITY:-0.05}" || \
-    echo "Prune step failed (numpy missing? pip install numpy), keeping unpruned model."
+if [ -f outputs/export/splat-clean.ply ]; then
+  echo "Done. Models: outputs/export/splat.ply (raw), outputs/export/splat-clean.ply (pruned)"
+else
+  echo "WARNING: pruned model missing; only outputs/export/splat.ply (raw) exists." >&2
+  exit 1
 fi
-echo "Done. Models: outputs/export/splat.ply (raw), outputs/export/splat-clean.ply (pruned)"
