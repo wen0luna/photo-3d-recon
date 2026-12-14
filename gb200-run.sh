@@ -9,7 +9,7 @@ DATASET="${2:-wm-gb200}"
 IMAGE="${IMAGE:-photo-3d-recon-gb200}"
 if ! podman image exists "$IMAGE"; then
   echo "Building $IMAGE for arm64 (first time is long: PyTorch + HY-World + Difix3D)..."
-  podman build --platform linux/arm64 -t "$IMAGE" -f Containerfile.gb200 .
+  podman build --platform linux/arm64 -t "$IMAGE" -f Containerfile.gb200-ngc .
 fi
 mkdir -p "$DATASET" outputs "$HOME/.cache/huggingface"
 podman run --rm -it \

@@ -10,7 +10,7 @@ RUN python3.11 -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/opt/HY-World-2.0
 RUN pip install --upgrade pip && \
     pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-RUN git clone --depth 1 https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0
+RUN git clone --depth 1 --recursive https://github.com/Tencent-Hunyuan/HY-World-2.0 /opt/HY-World-2.0
 # Upstream pins open3d==0.18.0 (no wheels for newer Python); relax it.
 # No fallback install here: if requirements fail, the build must fail loudly
 # instead of producing an image that only breaks at run time.
