@@ -1,50 +1,159 @@
 #!/usr/bin/env python3
 """WorldMirror 2.0 pose estimation -> Nerfstudio dataset.
+
 Input: folder of images. Output: dataset dir with images/, transforms.json,
-sparse_pc.ply (init points) ready for splatfacto / Brush.
-Needs HY-World-2.0 installed (see README-worldmirror.md), CUDA 12.8, ~5GB weights.
-8GB VRAM: keep --target-size <= 518 and few frames; raise if memory allows.
+sparse_pc.ply / init.ply (init points), plus sparse/0 (COLMAP) when
+WorldMirror writes it. Ready for splatfacto / Brush.
+
+Format notes (HY-World-2.0 DOCUMENTATION.md, checked 2026-12-14):
+- pipeline(output_path=...) writes <output>/<case>/<timestamp>/ unless
+  strict_output_path is set, so we pass strict_output_path=<out>.
+- camera_params.json is {"num_cameras": N,
+  "extrinsics": [{"camera_id": 0, "matrix": 4x4 c2w, OpenCV convention}],
+  "intrinsics": [{"camera_id": 0, "matrix": 3x3}]}.
+- Inference resizes longest edge to target_size and center-crops to a
+  multiple of 14, so intrinsics are rescaled back to the original image
+  size before writing transforms.json.
+- Nerfstudio expects OpenGL camera convention: c2w @ diag(1,-1,-1,1).
+
+Needs HY-World-2.0 installed (see README-worldmirror.md), CUDA 12.8,
+~5GB weights. 8GB VRAM: keep --target-size <= 518; bf16 is on and the
+normal/gs heads are disabled to save memory (we only need poses+points).
 """
-import argparse, json, os, shutil, glob
+import argparse, glob, json, os, shutil, struct, sys
+
+IMG_EXTS = (".jpg", ".jpeg", ".png")
+
+
+def list_images(folder):
+    return sorted(
+        f for f in glob.glob(os.path.join(folder, "*"))
+        if f.lower().endswith(IMG_EXTS)
+    )
+
+
+def image_size(path):
+    """(w, h) for PNG/JPEG without PIL, so this runs anywhere."""
+    with open(path, "rb") as fh:
+        head = fh.read(24)
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            return struct.unpack(">II", head[16:24])
+        if head[:2] == b"\xff\xd8":  # JPEG: scan for SOF marker
+            fh.seek(2)
+            while True:
+                marker = fh.read(2)
+                if len(marker) < 2 or marker[0] != 0xFF:
+                    break
+                seg_len = struct.unpack(">H", fh.read(2))[0]
+                if marker[1] in (0xC0, 0xC1, 0xC2):
+                    data = fh.read(5)
+                    h, w = struct.unpack(">HH", data[1:5])
+                    return w, h
+                fh.seek(seg_len - 2, 1)
+    raise ValueError(f"cannot read image size: {path}")
+
+
+def inferred_size(w, h, target_size):
+    """Size WorldMirror sees: longest edge -> target_size, center-crop /14."""
+    scale = min(1.0, target_size / max(w, h))
+    rw, rh = round(w * scale), round(h * scale)
+    return max(14, rw // 14 * 14), max(14, rh // 14 * 14)
+
+
+def opencv_c2w_to_opengl(mat):
+    flip = (1.0, -1.0, -1.0, 1.0)
+    return [[mat[r][c] * flip[c] for c in range(4)] for r in range(4)]
+
+
+def convert(camera_params, image_files, target_size):
+    """camera_params dict + sorted image paths -> transforms.json dict."""
+    extr = sorted(camera_params["extrinsics"], key=lambda e: e["camera_id"])
+    intr = {i["camera_id"]: i["matrix"] for i in camera_params["intrinsics"]}
+    if len(extr) != len(image_files):
+        raise ValueError(
+            f"camera count {len(extr)} != image count {len(image_files)}; "
+            "refusing to guess the mapping"
+        )
+    frames = []
+    for entry, img in zip(extr, image_files):
+        w, h = image_size(img)
+        iw, ih = inferred_size(w, h, target_size)
+        k = intr[entry["camera_id"]]
+        sx, sy = w / iw, h / ih
+        frames.append({
+            "file_path": f"images/{os.path.basename(img)}",
+            "transform_matrix": opencv_c2w_to_opengl(entry["matrix"]),
+            "fl_x": k[0][0] * sx, "fl_y": k[1][1] * sy,
+            "cx": k[0][2] * sx, "cy": k[1][2] * sy,
+            "w": w, "h": h,
+        })
+    first = frames[0]
+    return {
+        "camera_model": "OPENCV",
+        "ply_file_path": "sparse_pc.ply",
+        "fl_x": first["fl_x"], "fl_y": first["fl_y"],
+        "cx": first["cx"], "cy": first["cy"],
+        "w": first["w"], "h": first["h"],
+        "frames": frames,
+    }
+
 
 def main():
-    ap=argparse.ArgumentParser()
-    ap.add_argument('images'); ap.add_argument('out')
-    ap.add_argument('--target-size',type=int,default=518)
-    a=ap.parse_args()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("images")
+    ap.add_argument("out")
+    ap.add_argument("--target-size", type=int, default=518)
+    a = ap.parse_args()
+
+    image_files = list_images(a.images)
+    if not image_files:
+        sys.exit(f"no images found in {a.images}")
+
     from hyworld2.worldrecon.pipeline import WorldMirrorPipeline
-    pipe=WorldMirrorPipeline.from_pretrained('tencent/HY-World-2.0')
-    os.makedirs(a.out,exist_ok=True)
-    result=pipe(input_path=a.images, output_path=a.out,
-                target_size=a.target_size, save_gs=True, save_camera=True)
-    print('WorldMirror done:',result)
-    # Convert camera_params.json -> transforms.json if present
-    cam=os.path.join(a.out,'camera_params.json')
-    if os.path.exists(cam):
-        data=json.load(open(cam))
-        frames=[]
-        items=data if isinstance(data,list) else data.get('frames',data.get('cameras',[]))
-        for i,c in enumerate(items):
-            mat=c.get('c2w') or c.get('transform_matrix') or c.get('extrinsics')
-            name=c.get('file_path') or c.get('image') or f'{i:04d}.jpg'
-            frames.append({'file_path':f'images/{os.path.basename(name)}','transform_matrix':mat})
-        tf={'camera_model':'OPENCV','ply_file_path':'sparse_pc.ply','frames':frames}
-        # intrinsics from first camera if available
-        if items and 'intrinsics' in items[0]:
-            K=items[0]['intrinsics']
-            tf.update(fl_x=K[0][0],fl_y=K[1][1],cx=K[0][2],cy=K[1][2])
-        json.dump(tf,open(os.path.join(a.out,'transforms.json'),'w'),indent=2)
-        print(f'wrote transforms.json with {len(frames)} frames')
-    # init points: prefer points.ply, else gaussians.ply positions
-    for cand in ('points.ply','point_cloud.ply','gaussians.ply'):
-        src=os.path.join(a.out,cand)
+
+    pipe = WorldMirrorPipeline.from_pretrained(
+        "tencent/HY-World-2.0", enable_bf16=True,
+        disable_heads=["normal", "gs"],
+    )
+    os.makedirs(a.out, exist_ok=True)
+    result = pipe(
+        input_path=a.images,
+        output_path=a.out,
+        strict_output_path=os.path.abspath(a.out),
+        target_size=a.target_size,
+        save_depth=False, save_normal=False, save_gs=False,
+        save_camera=True, save_points=True, save_colmap=True,
+    )
+    print("WorldMirror done:", result)
+
+    cam_path = os.path.join(a.out, "camera_params.json")
+    if not os.path.exists(cam_path):
+        sys.exit(f"camera_params.json not in {a.out}; "
+                 f"contents: {sorted(os.listdir(a.out))}")
+    with open(cam_path) as fh:
+        camera_params = json.load(fh)
+    transforms = convert(camera_params, image_files, a.target_size)
+    with open(os.path.join(a.out, "transforms.json"), "w") as fh:
+        json.dump(transforms, fh, indent=2)
+    print(f"wrote transforms.json with {len(transforms['frames'])} frames")
+
+    for cand in ("points.ply", "point_cloud.ply", "gaussians.ply"):
+        src = os.path.join(a.out, cand)
         if os.path.exists(src):
-            shutil.copy(src,os.path.join(a.out,'sparse_pc.ply'))
-            shutil.copy(src,os.path.join(a.out,'init.ply'))
-            print('init points from',cand); break
-    # copy images in
-    imgdir=os.path.join(a.out,'images'); os.makedirs(imgdir,exist_ok=True)
-    for f in glob.glob(os.path.join(a.images,'*')):
-        if f.lower().endswith(('.jpg','.jpeg','.png')):
-            shutil.copy(f,imgdir)
-if __name__=='__main__': main()
+            shutil.copy(src, os.path.join(a.out, "sparse_pc.ply"))
+            shutil.copy(src, os.path.join(a.out, "init.ply"))
+            print("init points from", cand)
+            break
+    else:
+        print("WARNING: no points.ply; splatfacto will init from scratch")
+
+    imgdir = os.path.join(a.out, "images")
+    os.makedirs(imgdir, exist_ok=True)
+    for f in image_files:
+        dst = os.path.join(imgdir, os.path.basename(f))
+        if os.path.abspath(f) != os.path.abspath(dst):
+            shutil.copy(f, dst)
+
+
+if __name__ == "__main__":
+    main()
