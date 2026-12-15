@@ -159,7 +159,7 @@ def main():
         output_path=a.out,
         strict_output_path=os.path.abspath(a.out),
         target_size=a.target_size,
-        save_depth=False, save_normal=False, save_gs=False,
+        save_depth=True, save_normal=False, save_gs=False,
         save_camera=True, save_points=True,
         # pycolmap has no linux/aarch64 wheel; COLMAP sparse is optional
         # (splatfacto/Brush use transforms.json + sparse_pc.ply).
