@@ -124,12 +124,28 @@ def flip_ply_yz(src, dst):
         off[name] = pos; fmt[name] = "f" if sizes[t] == 4 and "float" in t else "d"
         pos += sizes[t]
     body = bytearray(data[end:end + count * stride])
+    # OpenCV (Y down, Z forward) -> OpenGL (Y up, Z back) is a 180-degree
+    # rotation about X. Positions and normals: negate Y,Z. Gaussian
+    # rotations (rot_0..3, wxyz): premultiply by q_x180=(0,1,0,0), giving
+    # (-x, w, -z, y). SH is degree 0 upstream, so colours need no change.
+    has_rot = all(f"rot_{i}" in off for i in range(4))
     for i in range(count):
         base = i * stride
-        for axis in ("y", "z"):
+        for axis in ("y", "z", "ny", "nz"):
+            if axis not in off:
+                continue
             o = base + off[axis]; f = fmt[axis]
             v = struct.unpack_from("<" + f, body, o)[0]
             struct.pack_into("<" + f, body, o, -v)
+        if has_rot:
+            w, x, y, z = (
+                struct.unpack_from("<" + fmt[f"rot_{j}"],
+                                   body, base + off[f"rot_{j}"])[0]
+                for j in range(4)
+            )
+            for j, v in enumerate((-x, w, -z, y)):
+                struct.pack_into("<" + fmt[f"rot_{j}"],
+                                 body, base + off[f"rot_{j}"], v)
     open(dst, "wb").write(data[:end] + bytes(body) + data[end + count * stride:])
 
 
@@ -145,6 +161,10 @@ def main():
     # training. Costs extra VRAM, so pair with fewer frames / smaller
     # target size on the 8 GB card.
     ap.add_argument("--save-gs", action="store_true")
+    # Upstream default cap is 5,000,000 Gaussians: at 392px x 19 frames the
+    # raw head output is ~1.8M, a >100MB ply that is slow to open in Brush
+    # for a feasibility check. Voxel-prune to 600k; raise for final quality.
+    ap.add_argument("--max-gs-points", type=int, default=600_000)
     a = ap.parse_args()
 
     image_files = list_images(a.images)
@@ -171,10 +191,12 @@ def main():
         # Pruning/compression that actually applies in this pipeline:
         # point-cloud voxel merging (capped), sky+edge masks (upstream
         # defaults, stated explicitly), and dropping the lowest-confidence
-        # 10% of points. Gaussian voxel pruning (compress_gs_max_points)
-        # does NOT apply: the gs head is disabled above to save VRAM.
+        # 10% of points. With --save-gs, Gaussian voxel pruning is capped
+        # too (upstream default 5,000,000 is far more than a quick check
+        # needs and makes Brush crawl).
         compress_pts=True,
         compress_pts_max_points=a.max_init_points,
+        compress_gs_max_points=a.max_gs_points,
         apply_sky_mask=True, apply_edge_mask=True,
         apply_confidence_mask=True, confidence_percentile=10.0,
     )
@@ -204,6 +226,21 @@ def main():
             break
     else:
         print("WARNING: no points.ply; splatfacto will init from scratch")
+
+    if a.save_gs:
+        gs_src = os.path.join(a.out, "gaussians.ply")
+        if os.path.exists(gs_src):
+            # gaussians.ply is in the OpenCV world frame (Y down): opened
+            # as-is in Brush the scene is upside down, which reads as a
+            # failed reconstruction. Write an OpenGL-frame copy to view.
+            gs_dst = os.path.join(a.out, "gaussians-opengl.ply")
+            flip_ply_yz(gs_src, gs_dst)
+            print(f"feed-forward Gaussians ready: {gs_dst} "
+                  f"({os.path.getsize(gs_dst) / 1e6:.0f}MB, OpenGL frame; "
+                  "open this one in Brush, not gaussians.ply)")
+        else:
+            print("WARNING: --save-gs set but no gaussians.ply written; "
+                  f"contents: {sorted(os.listdir(a.out))}")
 
     imgdir = os.path.join(a.out, "images")
     os.makedirs(imgdir, exist_ok=True)
