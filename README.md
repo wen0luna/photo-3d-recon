@@ -1,5 +1,9 @@
 # Photo 3D Reconstruction
 
+Scene pipeline (coverage check -> source assessment -> download ->
+supplement -> core subset/crop -> poses -> training -> comparison):
+see PIPELINE.md, with scene_pipeline.py for assess/prepare stages.
+
 Web page uploads one or many photos and creates a reconstruction job.
 Backend pipeline (Azure GPU, retained image naas3dgsdeng.azurecr.io/nerfstudio:latest):
 photos -> ns-process-data (COLMAP) -> ns-train splatfacto -> ns-export gaussian-splat (.ply)
