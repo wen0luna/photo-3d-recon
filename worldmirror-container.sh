@@ -26,4 +26,8 @@ podman run --rm -it -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
   "$IMAGE" python3 worldmirror_poses.py "$IMAGES" "$DATASET" \
   --target-size "${WM_TARGET_SIZE:-518}" $GS_ARG
 echo "Dataset ready: $DATASET (transforms.json + images/ + init points)"
-echo "Next: ./difix3d-run.sh $DATASET"
+if [ "${WM_SAVE_GS:-0}" = "1" ]; then
+  echo "Quick check: open $DATASET/gaussians-opengl.ply in Brush (gaussians.ply is OpenCV frame, upside down)"
+else
+  echo "Next: ./difix3d-run.sh $DATASET"
+fi
