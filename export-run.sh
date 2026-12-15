@@ -48,4 +48,5 @@ exec podman run --rm -it \
   -v "$PWD/$DATASET:/data:Z" -v "$PWD/outputs:/outputs:Z" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
   -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
+  -v "$HOME/.cache/torch:/root/.cache/torch:Z" \
   "$IMAGE" bash -c "ns-export gaussian-splat --load-config $CONFIG_IN_CONTAINER --output-dir /outputs/export && python3 /prune_ply.py /outputs/export/splat.ply /outputs/export/splat-clean.ply"
