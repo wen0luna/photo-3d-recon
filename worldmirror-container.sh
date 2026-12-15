@@ -15,9 +15,15 @@ if ! podman image exists "$IMAGE" || [ "${REBUILD:-0}" = "1" ] || [ Containerfil
   touch .worldmirror-image-built
 fi
 mkdir -p "$DATASET" "$HOME/.cache/huggingface"
+GS_ARG=""
+if [ "${WM_SAVE_GS:-0}" = "1" ]; then
+  GS_ARG="--save-gs"
+  echo "Gaussian head on: direct gaussians.ply, no splatfacto training"
+fi
 podman run --rm -it -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
   --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g \
   -v "$PWD:/workspace:Z" -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
-  "$IMAGE" python3 worldmirror_poses.py "$IMAGES" "$DATASET" --target-size "${WM_TARGET_SIZE:-518}"
+  "$IMAGE" python3 worldmirror_poses.py "$IMAGES" "$DATASET" \
+  --target-size "${WM_TARGET_SIZE:-518}" $GS_ARG
 echo "Dataset ready: $DATASET (transforms.json + images/ + init points)"
 echo "Next: ./difix3d-run.sh $DATASET"

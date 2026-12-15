@@ -141,6 +141,10 @@ def main():
     # Cap init points for splatfacto on 8GB: upstream default is 2,000,000,
     # far more than a 25-view facade needs and heavy to initialise from.
     ap.add_argument("--max-init-points", type=int, default=300_000)
+    # Feed-forward Gaussian head: direct gaussians.ply, no splatfacto
+    # training. Costs extra VRAM, so pair with fewer frames / smaller
+    # target size on the 8 GB card.
+    ap.add_argument("--save-gs", action="store_true")
     a = ap.parse_args()
 
     image_files = list_images(a.images)
@@ -151,7 +155,7 @@ def main():
 
     pipe = WorldMirrorPipeline.from_pretrained(
         "tencent/HY-World-2.0", enable_bf16=True,
-        disable_heads=["normal", "gs"],
+        disable_heads=["normal"] if a.save_gs else ["normal", "gs"],
     )
     os.makedirs(a.out, exist_ok=True)
     result = pipe(
@@ -159,7 +163,7 @@ def main():
         output_path=a.out,
         strict_output_path=os.path.abspath(a.out),
         target_size=a.target_size,
-        save_depth=True, save_normal=False, save_gs=False,
+        save_depth=True, save_normal=False, save_gs=a.save_gs,
         save_camera=True, save_points=True,
         # pycolmap has no linux/aarch64 wheel; COLMAP sparse is optional
         # (splatfacto/Brush use transforms.json + sparse_pc.ply).
