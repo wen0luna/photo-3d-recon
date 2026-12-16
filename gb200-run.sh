@@ -23,15 +23,15 @@ echo '=== Stage 1: WorldMirror hi-res poses ==='
 python3 worldmirror_poses.py '$IMAGES' '$DATASET' --target-size \${WM_TARGET_SIZE:-952}
 echo '=== Stage 2: splatfacto 30k + scale regularization ==='
 ns-train splatfacto --data '$DATASET' --output-dir /workspace/outputs/gb200-base \
-  --max-num-iterations 30000 --pipeline.model.use-scale-regularization True \
-  nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False
+  --max-num-iterations 30000 --pipeline.model.use-scale-regularization True --pipeline.model.camera-optimizer.mode SO3xR3 \
+  nerfstudio-data --orientation-method up --center-method poses --auto-scale-poses False
 CKPT=\$(find /workspace/outputs/gb200-base -name '*.ckpt' | sort | tail -1)
 echo \"Base checkpoint: \$CKPT\"
 echo '=== Stage 3: Difix3D iterative repair ==='
 ns-train difix3d --data '$DATASET' --output-dir /workspace/outputs/gb200-difix \
   --load-checkpoint \"\$CKPT\" --max-num-iterations 30000 \
   --pipeline.model.appearance-embed-dim 0 --pipeline.model.camera-optimizer.mode off \
-  nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False || \
+  nerfstudio-data --orientation-method up --center-method poses --auto-scale-poses False || \
   echo 'Difix iterative failed (checkpoint type?), falling back to base model'
 echo '=== Stage 4: export + prune ==='
 CONFIG=\$(find /workspace/outputs/gb200-difix /workspace/outputs/gb200-base -name config.yml 2>/dev/null | sort | tail -1)
