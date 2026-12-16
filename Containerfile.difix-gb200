@@ -1,0 +1,13 @@
+# Difix3D + Nerfstudio on GB200 (arm64, sm_100), NGC PyTorch base
+FROM nvcr.io/nvidia/pytorch:25.03-py3
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 TORCH_CUDA_ARCH_LIST="10.0"
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ffmpeg build-essential ninja-build libgl1 libglib2.0-0 python3-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN PIP_CONSTRAINT= pip install -U "pybind11>=3.0" && PIP_CONSTRAINT= pip install nerfstudio diffusers transformers accelerate huggingface_hub
+RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && \
+    grep -viE '^xformers' /opt/Difix3D/requirements.txt > /tmp/difix-req.txt && PIP_CONSTRAINT= pip install -r /tmp/difix-req.txt || true
+RUN cd /opt/Difix3D/examples/nerfstudio && PIP_CONSTRAINT= pip install -e . || true
+RUN TCNN_CUDA_ARCHITECTURES=100 MAX_JOBS=$(($(nproc)-4)) PIP_CONSTRAINT= pip install "git+https://github.com/NVlabs/tiny-cuda-nn/#subdirectory=bindings/torch" || echo "tcnn build failed, nerfacto will use slow MLP fallback"
+WORKDIR /workspace
+CMD ["bash"]
