@@ -58,6 +58,8 @@ ns-train difix3d --data /data --output-dir /outputs/fairgreen-difix --load-check
   --pipeline.steps-per-fix 15000000 --pipeline.steps-per-val 15000000 \
   --steps-per-eval-all-images 0 --steps-per-eval-batch 0 --steps-per-eval-image 0 \
   --vis tensorboard --viewer.quit-on-train-completion True $PARSER
+BASE_CONFIG=$(find /outputs/fairgreen-nerfacto -name config.yml | sort | tail -1); echo "nerfacto config: $BASE_CONFIG"
+ns-render dataset --load-config "$BASE_CONFIG" --output-path /outputs/fairgreen-nerfacto-renders
 CONFIG=$(find /outputs/fairgreen-difix -name config.yml | sort | tail -1); echo "difix config: $CONFIG"
 ns-render dataset --load-config "$CONFIG" --output-path /outputs/fairgreen-difix-renders
 echo "renders: /outputs/fairgreen-difix-renders"
