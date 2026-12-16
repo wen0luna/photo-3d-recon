@@ -30,26 +30,28 @@ for i in range(0, count, step):
 print(f"ply vertices={count} embedded points={len(pts)}")
 html = open(scene).read()
 layer = """
-<canvas id="facade-layer" style="position:fixed;inset:0;pointer-events:none"></canvas>
 <script>
 const FACADE_POINTS = %s;
-(function(){
- const c=document.getElementById('facade-layer'),g=c.getContext('2d');
- function draw(){
-  c.width=innerWidth;c.height=innerHeight;g.clearRect(0,0,c.width,c.height);
-  const cam=window.__sceneCamera||{yaw:0.6,pitch:0.35,dist:120,cx:0,cy:0,cz:0};
-  const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
-  for(const p of FACADE_POINTS){
-   let x=p[0]-cam.cx,y=p[1]-cam.cy,z=p[2]-cam.cz;
-   let x1=x*cy-z*sy,z1=x*sy+z*cy,y1=y*cp-z1*sp,z2=y*sp+z1*cp;
-   const s=cam.dist/(cam.dist+z2+80); if(s<=0)continue;
-   g.fillStyle=`rgb(${p[3]*255|0},${p[4]*255|0},${p[5]*255|0})`;
-   g.fillRect(c.width/2+x1*s*4,c.height/2-y1*s*4,2,2);
-  }
-  requestAnimationFrame(draw);
+const _origDraw = draw;
+draw = function(){
+ _origDraw();
+ const cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const cam=[target[0]+dist*cp*Math.sin(yaw),target[1]+dist*sp,target[2]+dist*cp*Math.cos(yaw)];
+ let f=[target[0]-cam[0],target[1]-cam[1],target[2]-cam[2]];const fl=Math.hypot(...f);f=f.map(v=>v/fl);
+ let r=[f[2],0,-f[0]];const rl=Math.hypot(...r)||1;r=r.map(v=>v/rl);
+ const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+ const focal=H*0.9;
+ const sorted=FACADE_POINTS.map(p=>{const d=[p[0]-cam[0],p[1]-cam[1],p[2]-cam[2]];
+  const z=d[0]*f[0]+d[1]*f[1]+d[2]*f[2];return [z,p,d]}).filter(a=>a[0]>1).sort((a,b)=>b[0]-a[0]);
+ for(const [z,p,d] of sorted){
+  const x=d[0]*r[0]+d[1]*r[1]+d[2]*r[2],y=d[0]*u[0]+d[1]*u[1]+d[2]*u[2];
+  const sx=W/2+x/z*focal,sy=H/2-y/z*focal;
+  const size=Math.max(1,Math.min(6,180/z));
+  ctx.fillStyle=`rgb(${p[3]*255|0},${p[4]*255|0},${p[5]*255|0})`;
+  ctx.fillRect(sx,sy,size,size);
  }
- draw();
-})();
+};
+draw();
 </script>
 """ % json.dumps(pts)
 html = html.replace("</body>", layer + "</body>") if "</body>" in html else html + layer
