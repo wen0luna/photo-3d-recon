@@ -12,6 +12,6 @@ IMG_ABS="$(realpath "$IMG")"; OUT_ABS="$(realpath "$OUT")"
 podman run --rm -it --device nvidia.com/gpu=all --security-opt=label=disable \
   -v "$IMG_ABS:/input/image.png:Z" -v "$OUT_ABS:/output:Z" \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
-  "$IMAGE" python run.py /input/image.png --output-dir /output \
+  "$IMAGE" xvfb-run -a python run.py /input/image.png --output-dir /output \
   --model-save-format glb --bake-texture --texture-resolution 2048 --mc-resolution 256
 echo "Done: $OUT/0/mesh.glb"

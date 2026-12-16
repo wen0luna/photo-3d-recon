@@ -1,11 +1,20 @@
 # TripoSR single-image-to-3D on RTX 5050, NGC PyTorch base (CUDA 12.8)
 FROM nvcr.io/nvidia/pytorch:25.03-py3
 ENV PIP_BREAK_SYSTEM_PACKAGES=1 TORCH_CUDA_ARCH_LIST="12.0" MAX_JOBS=2
-RUN apt-get update && apt-get install -y --no-install-recommends git build-essential ninja-build libgl1 libglib2.0-0 \
+RUN apt-get update && apt-get install -y --no-install-recommends git build-essential ninja-build libgl1 libegl1 libx11-6 libglib2.0-0 xvfb \
  && rm -rf /var/lib/apt/lists/*
 RUN git clone --depth 1 https://github.com/VAST-AI-Research/TripoSR.git /opt/TripoSR
+# Curated deps instead of upstream requirements.txt: gradio (only used by
+# gradio_app.py) is unpinned upstream and its current releases require
+# huggingface-hub>=1.16, conflicting with transformers==4.35.0 (hub<1.0) and
+# sending pip into long backtracking. rembg is pinned to the last line that
+# still depends on onnxruntime directly and accepts Pillow==10.1.0;
+# huggingface_hub==0.17.3 satisfies transformers 4.35 + tokenizers 0.14.
 RUN PIP_CONSTRAINT= pip uninstall -y kernels; PIP_CONSTRAINT= pip install -U "setuptools>=49.6.0" && \
-    cd /opt/TripoSR && PIP_CONSTRAINT= pip install -r requirements.txt && \
-    PIP_CONSTRAINT= pip install "huggingface_hub==0.25.1"
+    PIP_CONSTRAINT= pip install \
+      omegaconf==2.3.0 Pillow==10.1.0 einops==0.7.0 transformers==4.35.0 \
+      trimesh==4.0.5 rembg==2.0.59 huggingface_hub==0.17.3 \
+      "imageio[ffmpeg]" xatlas==0.0.9 moderngl==5.10.0 \
+      git+https://github.com/tatsy/torchmcubes.git
 WORKDIR /opt/TripoSR
 CMD ["bash"]
