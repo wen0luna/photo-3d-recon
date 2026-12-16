@@ -26,17 +26,25 @@ if [ "$STAGE" = all ] || [ "$STAGE" = difix ]; then
     podman build -t "$IMAGE" -f Containerfile.difix .; touch .difix-image-built; fi
   mkdir -p outputs "$HOME/.cache/torch" "$HOME/.cache/torch_extensions"
   podman run --rm -it --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g -p 7007:7007 \
-    -e MAX_JOBS=2 -e TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 \
+    -e MAX_JOBS=2 -e TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 -e FORCE_RETRAIN="${FORCE_RETRAIN:-0}" \
     -v "$PWD/$WM:/data:Z" -v "$PWD/outputs:/outputs:Z" \
     -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
     -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
     -v "$HOME/.cache/torch:/root/.cache/torch:Z" \
     "$IMAGE" bash -c '
 set -e
-PARSER="nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False"
+# Parser matches the proven difix3d-run.sh / Deng 2026-12-14 settings (up/poses),
+# not none/none: WorldMirror poses are uncentred and arbitrary-scale.
+PARSER="nerfstudio-data --orientation-method up --center-method poses --auto-scale-poses False"
 echo "=== nerfacto base ==="
-ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-num-iterations 15000 --viewer.quit-on-train-completion True $PARSER
-CKPT=$(find /outputs/fairgreen-nerfacto -name "*.ckpt" | sort | tail -1); echo "nerfacto ckpt: $CKPT"
+# Reuse a finished nerfacto checkpoint on rerun (e.g. difix stage failed):
+# retraining 15000 steps would waste ~an hour on the 5050. FORCE_RETRAIN=1 overrides.
+CKPT=$(find /outputs/fairgreen-nerfacto -name "step-000014999.ckpt" 2>/dev/null | sort | tail -1)
+if [ -n "$CKPT" ] && [ "${FORCE_RETRAIN:-0}" != "1" ]; then echo "reuse nerfacto ckpt: $CKPT";
+else
+ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-num-iterations 15000 --pipeline.datamanager.train-num-rays-per-batch 2048 --viewer.quit-on-train-completion True $PARSER
+CKPT=$(find /outputs/fairgreen-nerfacto -name "*.ckpt" | sort | tail -1); echo "nerfacto ckpt: $CKPT"; fi
+[ -n "$CKPT" ] || { echo "no nerfacto checkpoint found" >&2; exit 1; }
 echo "=== Difix3D progressive finetune ==="
 ns-train difix3d --data /data --output-dir /outputs/fairgreen-difix --load-checkpoint "$CKPT" \
   --max-num-iterations 15000 --pipeline.model.appearance-embed-dim 0 \
