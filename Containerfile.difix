@@ -9,6 +9,11 @@ RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && 
     grep -viE '^xformers' /opt/Difix3D/requirements.txt > /tmp/difix-req.txt && PIP_CONSTRAINT= pip install -r /tmp/difix-req.txt || true
 RUN cd /opt/Difix3D/examples/nerfstudio && PIP_CONSTRAINT= pip install -e . || true
 RUN PIP_CONSTRAINT= pip uninstall -y kernels; PIP_CONSTRAINT= pip install "huggingface_hub>=0.19.3,<1.0" && TCNN_CUDA_ARCHITECTURES=120 MAX_JOBS=2 PIP_CONSTRAINT= pip install --no-build-isolation "git+https://github.com/NVlabs/tiny-cuda-nn/#subdirectory=bindings/torch" || echo "tcnn build failed, nerfacto will use slow MLP fallback"
+# Difix3D pins diffusers==0.25.1, which imports cached_download (removed in
+# huggingface_hub>=0.26). The range above resolves to 0.36.x and breaks
+# `import diffusers`; pin back to Difix3D's own hub version. Separate layer
+# so the tcnn compile layer above stays cached on rebuild.
+RUN PIP_CONSTRAINT= pip install "huggingface_hub==0.25.1"
 ENV PYTHONPATH=/opt/Difix3D
 WORKDIR /workspace
 CMD ["bash"]
