@@ -8,6 +8,7 @@ RUN PIP_CONSTRAINT= pip install -U "pybind11>=3.0" && PIP_CONSTRAINT= pip instal
 RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && \
     grep -viE '^xformers' /opt/Difix3D/requirements.txt > /tmp/difix-req.txt && PIP_CONSTRAINT= pip install -r /tmp/difix-req.txt || true
 RUN cd /opt/Difix3D/examples/nerfstudio && PIP_CONSTRAINT= pip install -e . || true
-RUN TCNN_CUDA_ARCHITECTURES=120 MAX_JOBS=2 PIP_CONSTRAINT= pip install "git+https://github.com/NVlabs/tiny-cuda-nn/#subdirectory=bindings/torch" || echo "tcnn build failed, nerfacto will use slow MLP fallback"
+RUN PIP_CONSTRAINT= pip install -U huggingface_hub && TCNN_CUDA_ARCHITECTURES=120 MAX_JOBS=2 PIP_CONSTRAINT= pip install --no-build-isolation "git+https://github.com/NVlabs/tiny-cuda-nn/#subdirectory=bindings/torch" || echo "tcnn build failed, nerfacto will use slow MLP fallback"
+ENV PYTHONPATH=/opt/Difix3D
 WORKDIR /workspace
 CMD ["bash"]
