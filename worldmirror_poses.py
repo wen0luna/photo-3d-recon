@@ -78,14 +78,16 @@ def convert(camera_params, image_files, target_size):
     for entry, img in zip(extr, image_files):
         w, h = image_size(img)
         k = intr[entry["camera_id"]]
-        # Upstream docs: intrinsics already correspond to original image
-        # resolution; pipeline adjusts internally for resize/crop. Do NOT
-        # rescale here (that double-counts and stretches depth).
+        # Intrinsics come back at inference resolution (target_size, e.g.
+        # 392) while w/h are the original image size (e.g. 768). Rescale
+        # fl/cx/cy to image pixels, else nerfstudio assumes ~125deg FOV
+        # and shears the scene (Fairgreen 2026-12-16).
+        s = w / float(target_size)
         frames.append({
             "file_path": f"images/{os.path.basename(img)}",
             "transform_matrix": opencv_c2w_to_opengl(entry["matrix"]),
-            "fl_x": k[0][0], "fl_y": k[1][1],
-            "cx": k[0][2], "cy": k[1][2],
+            "fl_x": k[0][0] * s, "fl_y": k[1][1] * s,
+            "cx": k[0][2] * s, "cy": k[1][2] * s,
             "w": w, "h": h,
         })
     first = frames[0]
