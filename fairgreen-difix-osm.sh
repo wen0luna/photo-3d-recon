@@ -42,7 +42,7 @@ echo "=== nerfacto base ==="
 CKPT=$(find /outputs/fairgreen-nerfacto -name "step-000014999.ckpt" 2>/dev/null | sort | tail -1)
 if [ -n "$CKPT" ] && [ "${FORCE_RETRAIN:-0}" != "1" ]; then echo "reuse nerfacto ckpt: $CKPT";
 else
-ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-num-iterations 15000 --pipeline.datamanager.train-num-rays-per-batch 2048 --viewer.quit-on-train-completion True $PARSER
+ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-num-iterations 15000 --pipeline.model.appearance-embed-dim 0 --pipeline.model.camera-optimizer.mode off --pipeline.datamanager.train-num-rays-per-batch 2048 --viewer.quit-on-train-completion True $PARSER
 CKPT=$(find /outputs/fairgreen-nerfacto -name "*.ckpt" | sort | tail -1); echo "nerfacto ckpt: $CKPT"; fi
 [ -n "$CKPT" ] || { echo "no nerfacto checkpoint found" >&2; exit 1; }
 echo "=== Difix3D progressive finetune ==="

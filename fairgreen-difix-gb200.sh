@@ -21,7 +21,7 @@ set -e
 PARSER="nerfstudio-data --orientation-method up --center-method poses --auto-scale-poses False"
 CKPT=$(find /outputs/fairgreen-nerfacto -name "step-000014999.ckpt" 2>/dev/null | sort | tail -1)
 if [ -n "$CKPT" ] && [ "${FORCE_RETRAIN:-0}" != "1" ]; then echo "reuse nerfacto ckpt: $CKPT";
-else ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-num-iterations 15000 --viewer.quit-on-train-completion True $PARSER
+else ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-num-iterations 15000 --pipeline.model.appearance-embed-dim 0 --pipeline.model.camera-optimizer.mode off --viewer.quit-on-train-completion True $PARSER
 CKPT=$(find /outputs/fairgreen-nerfacto -name "*.ckpt" | sort | tail -1); fi
 echo "nerfacto ckpt: $CKPT"
 ns-train difix3d --data /data --output-dir /outputs/fairgreen-difix --load-checkpoint "$CKPT" \
