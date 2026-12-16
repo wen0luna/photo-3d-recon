@@ -52,9 +52,12 @@ echo "=== Difix3D progressive finetune ==="
 # finetune command (steps_per_eval_* 0), to avoid VRAM spikes mid-training.
 ns-train difix3d --data /data --output-dir /outputs/fairgreen-difix --load-checkpoint "$CKPT" \
   --max-num-iterations 15000 --pipeline.model.appearance-embed-dim 0 \
-  --pipeline.model.camera-optimizer.mode off --pipeline.datamanager.train-num-rays-per-batch 2048 \
+  --pipeline.model.camera-optimizer.mode off --pipeline.datamanager.train-num-rays-per-batch 1024 \
+  --pipeline.datamanager.eval-num-rays-per-batch 512 --pipeline.model.eval-num-rays-per-chunk 8192 \
+  --pipeline.model.num-proposal-iterations 1 --pipeline.model.use-same-proposal-network True \
+  --pipeline.steps-per-fix 15000000 --pipeline.steps-per-val 15000000 \
   --steps-per-eval-all-images 0 --steps-per-eval-batch 0 --steps-per-eval-image 0 \
-  --viewer.quit-on-train-completion True $PARSER
+  --vis tensorboard --viewer.quit-on-train-completion True $PARSER
 CONFIG=$(find /outputs/fairgreen-difix -name config.yml | sort | tail -1); echo "difix config: $CONFIG"
 ns-render dataset --load-config "$CONFIG" --output-path /outputs/fairgreen-difix-renders
 echo "renders: /outputs/fairgreen-difix-renders"

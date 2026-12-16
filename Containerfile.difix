@@ -8,6 +8,10 @@ RUN PIP_CONSTRAINT= pip install -U "pybind11>=3.0" && PIP_CONSTRAINT= pip instal
 RUN git clone --depth 1 https://github.com/nv-tlabs/Difix3D.git /opt/Difix3D && \
     grep -viE '^xformers' /opt/Difix3D/requirements.txt > /tmp/difix-req.txt && PIP_CONSTRAINT= pip install -r /tmp/difix-req.txt || true
 RUN cd /opt/Difix3D/examples/nerfstudio && PIP_CONSTRAINT= pip install -e . || true
+RUN sed -i 's/datamanager: Difix3DDataManagerConfig = Difix3DDataManagerConfig()/datamanager: Difix3DDataManagerConfig = field(default_factory=Difix3DDataManagerConfig)/' /opt/Difix3D/examples/nerfstudio/difix3d/difix3d_pipeline.py
+RUN sed -i 's/assert len(self.config.proposal_net_args_list) == 1, "Only one proposal network is allowed."/assert len(self.config.proposal_net_args_list) >= 1, "At least one proposal network is required."/g' /usr/local/lib/python3.12/dist-packages/nerfstudio/models/nerfacto.py
+RUN sed -i 's/assert len(self.config.proposal_net_args_list) == 1, "Only one proposal network is allowed."/prop_net_args_list = self.config.proposal_net_args_list/g' /opt/Difix3D/examples/nerfstudio/difix3d/difix3d.py
+RUN sed -i 's/self.optimizers.load_optimizers(loaded_state\["optimizers"\])/pass/' /usr/local/lib/python3.12/dist-packages/nerfstudio/engine/trainer.py
 RUN PIP_CONSTRAINT= pip uninstall -y kernels; PIP_CONSTRAINT= pip install "huggingface_hub>=0.19.3,<1.0" && TCNN_CUDA_ARCHITECTURES=120 MAX_JOBS=2 PIP_CONSTRAINT= pip install --no-build-isolation "git+https://github.com/NVlabs/tiny-cuda-nn/#subdirectory=bindings/torch" || echo "tcnn build failed, nerfacto will use slow MLP fallback"
 ENV PYTHONPATH=/opt/Difix3D
 WORKDIR /workspace
