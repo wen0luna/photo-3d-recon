@@ -16,23 +16,30 @@ Output: <out>/images/*.jpg perspective crops ready for worldmirror/i3dgs,
 Photos from different sequences (different drives/dates) are never mixed:
 the sequence with the most photos in radius wins unless --collection is given.
 """
-import argparse, csv, json, math, os, sys, urllib.request
+import argparse, csv, json, math, os, sys, urllib.parse, urllib.request
 from collections import Counter
 
 API = "https://api.panoramax.xyz/api/search"
 VIEW_YAW = {"front": 0, "right": 90, "back": 180, "left": -90}
 
-def fetch(lat, lon, radius):
+def fetch(lat, lon, radius, timeout=60, max_pages=100):
     dlat = radius / 110540
     dlon = radius / (111320 * math.cos(math.radians(lat)))
     url = f"{API}?bbox={lon-dlon},{lat-dlat},{lon+dlon},{lat+dlat}&limit=1000"
     feats = []
+    seen = set()
     while url:
-        with urllib.request.urlopen(url) as r:
+        if url in seen:
+            raise ValueError(f"Panoramax pagination repeated a URL: {url}")
+        if len(seen) >= max_pages:
+            raise ValueError(f"Panoramax pagination exceeded {max_pages} pages")
+        seen.add(url)
+        with urllib.request.urlopen(url, timeout=timeout) as r:
             page = json.load(r)
         feats += page.get("features", [])
-        url = next((l["href"] for l in page.get("links", [])
-                    if l.get("rel") == "next"), None)
+        next_url = next((l["href"] for l in page.get("links", [])
+                         if l.get("rel") == "next"), None)
+        url = urllib.parse.urljoin(url, next_url) if next_url else None
     return feats
 
 def dist(a, b):

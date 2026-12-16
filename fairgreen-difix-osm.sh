@@ -33,7 +33,7 @@ if [ "$STAGE" = all ] || [ "$STAGE" = difix ]; then
     -v "$HOME/.cache/torch:/root/.cache/torch:Z" \
     "$IMAGE" bash -c '
 set -e
-PARSER="nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False --downscale-factor 2"
+PARSER="nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False"
 echo "=== nerfacto base ==="
 ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-num-iterations 15000 --viewer.quit-on-train-completion True $PARSER
 CKPT=$(find /outputs/fairgreen-nerfacto -name "*.ckpt" | sort | tail -1); echo "nerfacto ckpt: $CKPT"

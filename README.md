@@ -4,6 +4,10 @@ Scene pipeline (coverage check -> source assessment -> download ->
 supplement -> core subset/crop -> poses -> training -> comparison):
 see PIPELINE.md, with scene_pipeline.py for assess/prepare stages.
 
+For an offline route corridor inventory and an approximate Blender/GLB
+prototype, see [ROUTE_PIPELINE.md](ROUTE_PIPELINE.md). This is not yet a
+complete driving simulator or an automatic photo-reconstruction pipeline.
+
 Web page uploads one or many photos and creates a reconstruction job.
 Backend pipeline (Azure GPU, retained image naas3dgsdeng.azurecr.io/nerfstudio:latest):
 photos -> ns-process-data (COLMAP) -> ns-train splatfacto -> ns-export gaussian-splat (.ply)
