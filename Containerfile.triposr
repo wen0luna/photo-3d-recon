@@ -14,7 +14,7 @@ RUN PIP_CONSTRAINT= pip uninstall -y kernels; PIP_CONSTRAINT= pip install -U "se
     PIP_CONSTRAINT= pip install \
       omegaconf==2.3.0 Pillow==10.1.0 einops==0.7.0 transformers==4.35.0 \
       trimesh==4.0.5 rembg==2.0.59 huggingface_hub==0.17.3 \
-      "imageio[ffmpeg]" xatlas==0.0.9 moderngl==5.10.0 \
-      git+https://github.com/tatsy/torchmcubes.git
+      "imageio[ffmpeg]" xatlas==0.0.9 moderngl==5.10.0 && \
+    PIP_CONSTRAINT= pip install --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
 WORKDIR /opt/TripoSR
 CMD ["bash"]
