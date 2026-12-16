@@ -26,7 +26,7 @@ if [ "$STAGE" = all ] || [ "$STAGE" = difix ]; then
     podman build -t "$IMAGE" -f Containerfile.difix .; touch .difix-image-built; fi
   mkdir -p outputs "$HOME/.cache/torch" "$HOME/.cache/torch_extensions"
   podman run --rm -it --device nvidia.com/gpu=all --security-opt=label=disable --shm-size=8g -p 7007:7007 \
-    -e MAX_JOBS=2 -e TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 -e FORCE_RETRAIN="${FORCE_RETRAIN:-0}" \
+    -e MAX_JOBS=2 -e TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 -e FORCE_RETRAIN="${FORCE_RETRAIN:-0}" -e AUTO_SCALE="${AUTO_SCALE:-False}" -e ORIENTATION="${ORIENTATION:-up}" \
     -v "$PWD/$WM:/data:Z" -v "$PWD/outputs:/outputs:Z" \
     -v "$HOME/.cache/huggingface:/root/.cache/huggingface:Z" \
     -v "$HOME/.cache/torch_extensions:/root/.cache/torch_extensions:Z" \
@@ -35,7 +35,7 @@ if [ "$STAGE" = all ] || [ "$STAGE" = difix ]; then
 set -e
 # Parser matches the proven difix3d-run.sh / Deng 2026-12-14 settings (up/poses),
 # not none/none: WorldMirror poses are uncentred and arbitrary-scale.
-PARSER="nerfstudio-data --orientation-method up --center-method poses --auto-scale-poses False"
+PARSER="nerfstudio-data --orientation-method ${ORIENTATION:-up} --center-method poses --auto-scale-poses ${AUTO_SCALE:-False}"
 echo "=== nerfacto base ==="
 # Reuse a finished nerfacto checkpoint on rerun (e.g. difix stage failed):
 # retraining 15000 steps would waste ~an hour on the 5050. FORCE_RETRAIN=1 overrides.
