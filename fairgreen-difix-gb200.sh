@@ -26,7 +26,9 @@ CKPT=$(find /outputs/fairgreen-nerfacto -name "*.ckpt" | sort | tail -1); fi
 echo "nerfacto ckpt: $CKPT"
 ns-train difix3d --data /data --output-dir /outputs/fairgreen-difix --load-checkpoint "$CKPT" \
   --max-num-iterations 15000 --pipeline.model.appearance-embed-dim 0 \
-  --pipeline.model.camera-optimizer.mode off --viewer.quit-on-train-completion True $PARSER
+  --pipeline.model.camera-optimizer.mode off \
+  --steps-per-eval-all-images 0 --steps-per-eval-batch 0 --steps-per-eval-image 0 \
+  --viewer.quit-on-train-completion True $PARSER
 CONFIG=$(find /outputs/fairgreen-difix -name config.yml | sort | tail -1)
 ns-render dataset --load-config "$CONFIG" --output-path /outputs/fairgreen-difix-renders
 echo "renders: /outputs/fairgreen-difix-renders"

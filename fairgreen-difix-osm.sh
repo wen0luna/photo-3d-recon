@@ -46,9 +46,15 @@ ns-train nerfacto --data /data --output-dir /outputs/fairgreen-nerfacto --max-nu
 CKPT=$(find /outputs/fairgreen-nerfacto -name "*.ckpt" | sort | tail -1); echo "nerfacto ckpt: $CKPT"; fi
 [ -n "$CKPT" ] || { echo "no nerfacto checkpoint found" >&2; exit 1; }
 echo "=== Difix3D progressive finetune ==="
+# Difix stage is heavier than the nerfacto base (SD-Turbo pipeline resident),
+# so keep the same 2048 rays/batch cap as the base on the 8GB 5050 instead of
+# the nerfacto default 4096. Eval renders off, matching upstream Difix3D
+# finetune command (steps_per_eval_* 0), to avoid VRAM spikes mid-training.
 ns-train difix3d --data /data --output-dir /outputs/fairgreen-difix --load-checkpoint "$CKPT" \
   --max-num-iterations 15000 --pipeline.model.appearance-embed-dim 0 \
-  --pipeline.model.camera-optimizer.mode off --viewer.quit-on-train-completion True $PARSER
+  --pipeline.model.camera-optimizer.mode off --pipeline.datamanager.train-num-rays-per-batch 2048 \
+  --steps-per-eval-all-images 0 --steps-per-eval-batch 0 --steps-per-eval-image 0 \
+  --viewer.quit-on-train-completion True $PARSER
 CONFIG=$(find /outputs/fairgreen-difix -name config.yml | sort | tail -1); echo "difix config: $CONFIG"
 ns-render dataset --load-config "$CONFIG" --output-path /outputs/fairgreen-difix-renders
 echo "renders: /outputs/fairgreen-difix-renders"
