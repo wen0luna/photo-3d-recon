@@ -13,6 +13,11 @@ RUN sed -i 's/assert len(self.config.proposal_net_args_list) == 1, "Only one pro
 RUN sed -i 's/assert len(self.config.proposal_net_args_list) == 1, "Only one proposal network is allowed."/prop_net_args_list = self.config.proposal_net_args_list/g' /opt/Difix3D/examples/nerfstudio/difix3d/difix3d.py
 RUN sed -i 's/self.optimizers.load_optimizers(loaded_state\["optimizers"\])/pass/' /usr/local/lib/python3.12/dist-packages/nerfstudio/engine/trainer.py
 RUN PIP_CONSTRAINT= pip uninstall -y kernels; PIP_CONSTRAINT= pip install "huggingface_hub>=0.19.3,<1.0" && TCNN_CUDA_ARCHITECTURES=120 MAX_JOBS=2 PIP_CONSTRAINT= pip install --no-build-isolation "git+https://github.com/NVlabs/tiny-cuda-nn/#subdirectory=bindings/torch" || echo "tcnn build failed, nerfacto will use slow MLP fallback"
+# Difix3D pins diffusers==0.25.1, which imports cached_download (removed in
+# huggingface_hub>=0.26). The range above resolves to 0.36.x and breaks
+# `import diffusers`; pin back to Difix3D's own hub version. Separate layer
+# so the tcnn compile layer above stays cached on rebuild.
+RUN PIP_CONSTRAINT= pip install "huggingface_hub==0.25.1"
 ENV PYTHONPATH=/opt/Difix3D
 WORKDIR /workspace
 CMD ["bash"]
